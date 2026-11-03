@@ -1,6 +1,6 @@
 # RMP Roadmap
 
-Revision: 24 | Schema: 1.0.0
+Revision: 26 | Schema: 1.0.0
 Selected format: Now / Next / Later
 Rationale: Horizon clarity is useful without unsupported date precision.
 
@@ -16,6 +16,7 @@ Rationale: Horizon clarity is useful without unsupported date precision.
 - **Offline-first RMP toolkit** (completed; high confidence)
 - **Notion MVP: Keep Blogging’s editorial roadmap current** (active; medium confidence)
 - **Phase 6: Connected evidence — Notion first, GitHub follows** (active; medium confidence)
+- **Roadmaps expose decision gaps and upgrade guidance safely** (completed; high confidence)
 - **MVP package and critical journeys are verified** (completed; high confidence)
 - **N1: Preview migration without losing post IDs or curation** (completed; medium confidence)
 - **Notion reference connector passes live reliability and provenance gates** (proposed; medium confidence)
@@ -38,9 +39,94 @@ Rationale: Horizon clarity is useful without unsupported date precision.
 ## Outcomes
 
 - **Statuses are contextual to the view one is looking at** (proposed; medium confidence)
+  - success measure: target 1 target
+  - Baseline: unknown
+  - Latest measurement: unknown
+  - Supporting work: Roadmaps expose decision gaps and upgrade guidance safely (completed). Expected impact: Each view explains its own decision, measures and execution context without unsupported precision.. Evidence: ev-local-plan-del-roadmap-decision-quality
 - **Roadmap evidence connects across tools and repositories** (active; medium confidence)
+  - validated connected-evidence capability gates: target 3 phases
+  - Baseline: unknown
+  - Latest measurement: unknown
+  - Supporting work: Offline-first RMP toolkit (completed). Expected impact: Provides the repository-native evidence baseline. Evidence: unknown
+  - Supporting work: Phase 6: Connected evidence — Notion first, GitHub follows (active). Expected impact: Brings live evidence into the existing authority model. Evidence: unknown
+  - Supporting work: Phase 8: Cross-repository portfolio aggregation (proposed). Expected impact: Makes cross-repository tradeoffs and dependencies visible. Evidence: unknown
+  - Supporting work: Phase 10: Bidirectional provider updates (blocked). Expected impact: Closes the loop between accepted roadmap changes and planning providers. Evidence: unknown
+  - Supporting work: Notion MVP: Keep Blogging’s editorial roadmap current (active). Expected impact: Current provider evidence reduces manual roadmap corrections.. Evidence: unknown
+  - Supporting work: GitHub: Keep team release and deployment status current (proposed). Expected impact: Current provider evidence reduces manual roadmap corrections.. Evidence: unknown
 - **Roadmap outcomes can launch their next delivery workflow** (proposed; medium confidence)
+  - success measure: target 1 target
+  - Baseline: unknown
+  - Latest measurement: unknown
 - **Teams collaborate without weakening roadmap trust** (active; medium confidence)
+  - validated collaboration and integrity capability gates: target 3 phases
+  - Baseline: unknown
+  - Latest measurement: unknown
+  - Supporting work: Offline-first RMP toolkit (completed). Expected impact: Provides conservative authority and append-only history. Evidence: unknown
+  - Supporting work: Cross-view status semantics and controls (proposed). Expected impact: Makes roadmap state legible and consistent with the purpose of each view. Evidence: unknown
+  - Supporting work: Phase 7: Hosted collaboration and multi-user editing (proposed). Expected impact: Supports shared decisions without state divergence. Evidence: unknown
+  - Supporting work: Phase 9: Signed and verifiable transition receipts (proposed). Expected impact: Preserves trust as evidence and collaboration cross machine boundaries. Evidence: unknown
+  - Supporting work: Phase 10: Bidirectional provider updates (blocked). Expected impact: Applies reviewed changes with explicit authority and rollback. Evidence: unknown
+  - Supporting work: Roadmaps expose decision gaps and upgrade guidance safely (completed). Expected impact: Expose evidence gaps and parent-child disagreement while preserving canonical authority and local protocol additions.. Evidence: ev-local-plan-del-roadmap-decision-quality
+
+## Decision frame
+
+- audience: unknown
+- horizon: unknown
+- decision: unknown
+
+## Provisional quality findings
+
+Advisory only; recorded state and strategic authority are preserved.
+- Name who uses this roadmap to make decisions.
+- State the planning horizon without inventing dates.
+- State the decision this roadmap should help its audience make.
+- out-connected-roadmap-evidence: Record an observed measurement with supporting evidence, or identify how it will be collected.
+- out-connected-roadmap-evidence: Record the numeric baseline in rmp/quality.baseline, or identify the baseline measurement needed.
+- out-connected-roadmap-evidence: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- out-connected-roadmap-evidence: Explain why this active Now item deserves attention ahead of other work in rmp/quality.priorityRationale.
+- out-trustworthy-collaboration: Record an observed measurement with supporting evidence, or identify how it will be collected.
+- out-trustworthy-collaboration: Record the numeric baseline in rmp/quality.baseline, or identify the baseline measurement needed.
+- out-trustworthy-collaboration: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-mvp-toolkit: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-mvp-toolkit: Explain what supports high confidence in rmp/quality.confidenceBasis, including whether it concerns scope, delivery, or impact.
+- mil-mvp-package-ready: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-mvp-package-ready: Explain what supports high confidence in rmp/quality.confidenceBasis, including whether it concerns scope, delivery, or impact.
+- rel-phase-01-canonical-contracts: Explain what supports high confidence in rmp/quality.confidenceBasis, including whether it concerns scope, delivery, or impact.
+- del-phase-06-provider-sync: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-phase-06-provider-sync: Explain why this active Now item deserves attention ahead of other work in rmp/quality.priorityRationale.
+- mil-phase-06-reference-connector: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- rel-phase-06-connected-evidence: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-cross-view-status-semantics: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-cross-view-status-model: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-phase-07-hosted-collaboration: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-phase-07-hosted-collaboration: Name the uncertainty to resolve before committing to this exploratory Next item in rmp/quality.validationQuestion.
+- mil-phase-07-collaboration-pilot: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-phase-07-collaboration-pilot: Name the uncertainty to resolve before committing to this exploratory Next item in rmp/quality.validationQuestion.
+- rel-phase-07-collaboration-preview: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-phase-08-portfolio-aggregation: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-phase-08-portfolio-model: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- rel-phase-08-portfolio-preview: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-phase-09-signed-receipts: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-phase-09-threat-model: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- rel-phase-09-verifiable-history: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-phase-10-provider-writeback: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-phase-10-safe-writeback: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- rel-phase-10-bidirectional-sync: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- out-browser-muir334r: Record an observed measurement with supporting evidence, or identify how it will be collected.
+- out-browser-muir334r: Record the numeric baseline in rmp/quality.baseline, or identify the baseline measurement needed.
+- out-browser-muir334r: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- out-browser-muir699h: Record an observed measurement with supporting evidence, or identify how it will be collected.
+- out-browser-muir699h: Record the numeric baseline in rmp/quality.baseline, or identify the baseline measurement needed.
+- out-browser-muir699h: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-notion-content-sync: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-notion-content-sync: Explain why this active Now item deserves attention ahead of other work in rmp/quality.priorityRationale.
+- mil-notion-n1: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-notion-n2: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-notion-ns: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-notion-n6: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- del-github-release-deployment-sync: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-github-release-scope: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
+- mil-github-release-pilot: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
 
 ## Releases
 
@@ -61,6 +147,7 @@ No open recommendations.
 
 ## Evidence
 
+- Plan explicitly completed for del-roadmap-decision-quality (deterministic; local)
 - Phases 0-5 are marked complete and establish the tested offline-first toolkit baseline. (deterministic; implementation plan)
 - Notion N1 source contracts and migration-preview implementation exist locally with behavioral tests. (deterministic; Local implementation and tests)
 - N1 complete: 204 unit/integration tests, eight E2E tests, lint, format, types, build and global/new-module coverage gates pass. No live provider or Blogging migration performed. (deterministic; Verified local quality gates)

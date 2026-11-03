@@ -36,6 +36,26 @@ function dependencies(): CommandDependencies {
 }
 
 describe('executeCli', () => {
+  it('routes upgrade separately from sync and returns guidance metadata', async () => {
+    const deps = dependencies();
+    deps.upgrade = vi.fn(() =>
+      Promise.resolve({
+        changed: true,
+        dryRun: true,
+        guidanceVersion: 'hash',
+        path: 'RMP.md' as const,
+      }),
+    );
+    const result = await executeCli(['upgrade', '--root', '/repo', '--dry-run', '--json'], deps);
+    expect(result.exitCode).toBe(0);
+    expect(deps.upgrade).toHaveBeenCalledWith({ root: resolve('/repo'), dryRun: true });
+    expect(deps.sync).not.toHaveBeenCalled();
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      command: 'upgrade',
+      result: { changed: true, dryRun: true },
+    });
+  });
+
   it.each([
     ['collect', 'collect'],
     ['reconcile', 'reconcile'],

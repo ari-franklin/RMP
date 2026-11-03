@@ -1,0 +1,258 @@
+{
+  "findings": [
+    {
+      "code": "decision-audience-missing",
+      "message": "Name who uses this roadmap to make decisions."
+    },
+    {
+      "code": "decision-horizon-missing",
+      "message": "State the planning horizon without inventing dates."
+    },
+    {
+      "code": "decision-question-missing",
+      "message": "State the decision this roadmap should help its audience make."
+    },
+    {
+      "code": "outcome-measurements-missing",
+      "itemId": "out-connected-roadmap-evidence",
+      "message": "Record an observed measurement with supporting evidence, or identify how it will be collected."
+    },
+    {
+      "code": "outcome-baseline-missing",
+      "itemId": "out-connected-roadmap-evidence",
+      "message": "Record the numeric baseline in rmp/quality.baseline, or identify the baseline measurement needed."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "out-connected-roadmap-evidence",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "priority-rationale-missing",
+      "itemId": "out-connected-roadmap-evidence",
+      "message": "Explain why this active Now item deserves attention ahead of other work in rmp/quality.priorityRationale."
+    },
+    {
+      "code": "outcome-measurements-missing",
+      "itemId": "out-trustworthy-collaboration",
+      "message": "Record an observed measurement with supporting evidence, or identify how it will be collected."
+    },
+    {
+      "code": "outcome-baseline-missing",
+      "itemId": "out-trustworthy-collaboration",
+      "message": "Record the numeric baseline in rmp/quality.baseline, or identify the baseline measurement needed."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "out-trustworthy-collaboration",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-mvp-toolkit",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "confidence-basis-missing",
+      "itemId": "del-mvp-toolkit",
+      "message": "Explain what supports high confidence in rmp/quality.confidenceBasis, including whether it concerns scope, delivery, or impact."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-mvp-package-ready",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "confidence-basis-missing",
+      "itemId": "mil-mvp-package-ready",
+      "message": "Explain what supports high confidence in rmp/quality.confidenceBasis, including whether it concerns scope, delivery, or impact."
+    },
+    {
+      "code": "confidence-basis-missing",
+      "itemId": "rel-phase-01-canonical-contracts",
+      "message": "Explain what supports high confidence in rmp/quality.confidenceBasis, including whether it concerns scope, delivery, or impact."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-phase-06-provider-sync",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "priority-rationale-missing",
+      "itemId": "del-phase-06-provider-sync",
+      "message": "Explain why this active Now item deserves attention ahead of other work in rmp/quality.priorityRationale."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-phase-06-reference-connector",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "rel-phase-06-connected-evidence",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-cross-view-status-semantics",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-cross-view-status-model",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-phase-07-hosted-collaboration",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "validation-question-missing",
+      "itemId": "del-phase-07-hosted-collaboration",
+      "message": "Name the uncertainty to resolve before committing to this exploratory Next item in rmp/quality.validationQuestion."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-phase-07-collaboration-pilot",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "validation-question-missing",
+      "itemId": "mil-phase-07-collaboration-pilot",
+      "message": "Name the uncertainty to resolve before committing to this exploratory Next item in rmp/quality.validationQuestion."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "rel-phase-07-collaboration-preview",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-phase-08-portfolio-aggregation",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-phase-08-portfolio-model",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "rel-phase-08-portfolio-preview",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-phase-09-signed-receipts",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-phase-09-threat-model",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "rel-phase-09-verifiable-history",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-phase-10-provider-writeback",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-phase-10-safe-writeback",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "rel-phase-10-bidirectional-sync",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "outcome-measurements-missing",
+      "itemId": "out-browser-muir334r",
+      "message": "Record an observed measurement with supporting evidence, or identify how it will be collected."
+    },
+    {
+      "code": "outcome-baseline-missing",
+      "itemId": "out-browser-muir334r",
+      "message": "Record the numeric baseline in rmp/quality.baseline, or identify the baseline measurement needed."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "out-browser-muir334r",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "outcome-measurements-missing",
+      "itemId": "out-browser-muir699h",
+      "message": "Record an observed measurement with supporting evidence, or identify how it will be collected."
+    },
+    {
+      "code": "outcome-baseline-missing",
+      "itemId": "out-browser-muir699h",
+      "message": "Record the numeric baseline in rmp/quality.baseline, or identify the baseline measurement needed."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "out-browser-muir699h",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-notion-content-sync",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "priority-rationale-missing",
+      "itemId": "del-notion-content-sync",
+      "message": "Explain why this active Now item deserves attention ahead of other work in rmp/quality.priorityRationale."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-notion-n1",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-notion-n2",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-notion-ns",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-notion-n6",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-github-release-deployment-sync",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-github-release-scope",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-github-release-pilot",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    }
+  ],
+  "guidance": {
+    "message": "Installed roadmap guidance is current.",
+    "path": "RMP.md",
+    "state": "current",
+    "version": "d68d842b4a45f4c0e62c19a1dd076d0b8c95169ef6137cb1a57d6b2e70f474ce"
+  },
+  "revision": 26
+}

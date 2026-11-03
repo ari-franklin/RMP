@@ -281,3 +281,94 @@ The E2E suite packs and installs RMP into temporary repositories using npm's off
 ## License
 
 MIT
+
+## Upgrade existing roadmap guidance
+
+After updating the installed RMP package, ask your agent to run:
+
+```sh
+npx rmp upgrade
+npx rmp sync
+```
+
+`upgrade` detects the single protocol link in the `AGENTS.md` roadmap maintenance
+section and refreshes that file (including custom paths). With no activation
+section, it defaults to `RMP.md`. Ambiguous, broken, or unsafe links fail without
+writing; repair activation explicitly before upgrading. It refreshes the bounded managed section. It preserves the
+complete legacy file beneath an explicit precedence notice on the first upgrade,
+and preserves local additions outside the managed section on later upgrades.
+New installations receive the managed template. Package updates and repeated
+`init` calls preserve existing repository protocols; updating the package alone
+does not refresh their instructions. Do not edit managed boundary markers.
+
+Use `npx rmp upgrade --root PATH --dry-run --json` to inspect whether instructions
+would change without writing. A SHA-256 guidance version identifies package
+content independently of package version. Repeated upgrades are idempotent;
+malformed or duplicate boundaries and symbolic-link targets are refused.
+
+Sync regenerates views from existing canonical state and available evidence.
+Neither upgrade nor sync invents a strategy, improves outcome definitions by
+assertion, or creates commitments. Advisory quality findings identify missing
+framing, priority rationale, evidence, confidence basis, baselines, and possible
+activity measures. Resolve factual gaps from evidence; preserve product decisions
+for explicit review. These improvements apply to every roadmap.
+
+Sync checks whether installed guidance matches the package and reports when an
+upgrade is needed. It writes `.roadmap/assessment.json` with advisory quality
+findings, guidance health, and optional child snapshots. This report is derived;
+do not edit it as roadmap state. Sync and saved browser edits refresh it alongside
+the readable views. A missing child is shown as unknown, rather than silently
+reusing an old snapshot. Available children identify their revision and source hash.
+
+For example, decision framing belongs in `.roadmap/roadmap.json`:
+
+```json
+{
+  "extensions": {
+    "rmp/decision": {
+      "audience": "Product owner and building agent",
+      "horizon": "Near-term priorities with exploratory future work",
+      "decision": "Which product improvement should receive attention next?"
+    }
+  }
+}
+```
+
+For an optional portfolio, explicitly configure independent children in
+`extensions["rmp/portfolio"].children` of `.roadmap/config.json`. Each child has
+`id`, a repository-contained `path`, and `mappings` with `childItemId`,
+`parentItemId`, and optional `rationale`. Children remain read-only during parent
+sync. Parent–child disagreements require review; they never automatically roll
+up delivery completion into an outcome.
+
+For example, add the following extension to the parent's configuration, replacing
+the sample item IDs with existing canonical IDs:
+
+```json
+{
+  "extensions": {
+    "rmp/portfolio": {
+      "children": [
+        {
+          "id": "wishlist",
+          "path": "wishlist",
+          "mappings": [
+            {
+              "childItemId": "del-catalog-coverage",
+              "parentItemId": "del-wishlist-discovery"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
+```
+
+Each child must already have its own `.roadmap/roadmap.json`. Parent sync reads
+declared child files directly without running a child command. Sync children as
+part of their own work lifecycle before refreshing the parent. Snapshots report
+the saved child state, not an independent verification of its underlying work.
+Use a mapping `rationale` to explain deliberate differences in scope or priority;
+the difference remains visible. Local child inspection does not require hosted
+collaboration or enable cross-repository writes.

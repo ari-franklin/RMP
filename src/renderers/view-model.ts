@@ -1,4 +1,5 @@
-import { selectFormat, type FormatSelection } from '../formats/index.js';
+import { selectFormat, type FormatSelection, type FormatSelectionInput } from '../formats/index.js';
+import { itemEvidenceIds } from '../quality/assess.js';
 import type {
   Evidence,
   Recommendation,
@@ -92,10 +93,25 @@ export function buildRoadmapViewModel(roadmap: Roadmap): RoadmapViewModel {
         : hasMilestones
           ? 'milestones'
           : 'delivery';
+  const frame = roadmap.extensions['rmp/decision'] ?? {};
+  const choose = <T extends string>(value: unknown, choices: readonly T[], fallback: T): T =>
+    typeof value === 'string' && choices.includes(value as T) ? (value as T) : fallback;
   const format = selectFormat({
-    audience: 'team',
-    horizon: 'near-term',
-    decision: 'sequence-work',
+    audience: choose<FormatSelectionInput['audience']>(
+      frame.audience,
+      ['team', 'leadership', 'executive'],
+      'team',
+    ),
+    horizon: choose<FormatSelectionInput['horizon']>(
+      frame.horizon,
+      ['near-term', 'annual', 'multi-year'],
+      'near-term',
+    ),
+    decision: choose<FormatSelectionInput['decision']>(
+      frame.decision,
+      ['measure-outcomes', 'sequence-work', 'choose-strategy', 'allocate-investment'],
+      'sequence-work',
+    ),
     useCase,
     evidenceStrength: roadmap.evidence.length > 0 ? 'medium' : 'low',
     commitment: releases.some((entry) => entry.commitment === 'committed')
@@ -117,7 +133,7 @@ export function buildRoadmapViewModel(roadmap: Roadmap): RoadmapViewModel {
   });
   const outcomes = roadmap.items.filter((entry) => entry.kind === 'outcome');
   const outcomeIds = new Set(outcomes.map((entry) => entry.id));
-  const outcomeWork = outcomes.filter((entry) => entry.status !== 'completed');
+  const outcomeWork = outcomes;
   const delivery = roadmap.items.filter(
     (entry) => entry.kind === 'deliverable' || entry.kind === 'milestone',
   );
@@ -144,4 +160,61 @@ export function buildRoadmapViewModel(roadmap: Roadmap): RoadmapViewModel {
     },
     validationNeeds: format.missingInputs,
   };
+}
+
+/** Derived explanations never alter canonical statuses or outcome authority. */
+export function outcomeDetails(item: RoadmapItem, roadmap: Roadmap): string[] {
+  const baseline = item.extensions['rmp/quality']?.baseline;
+  const latest = [...(item.measurements ?? [])].sort((a, b) =>
+    b.observedAt.localeCompare(a.observedAt),
+  )[0];
+  const evidence = itemEvidenceIds(item, roadmap).map((id) => {
+    const entry = roadmap.evidence.find((candidate) => candidate.id === id);
+    return entry === undefined
+      ? `${id} (reference unavailable)`
+      : `${id}: ${entry.summary} (${entry.sourceRef})`;
+  });
+  const achieved =
+    item.status === 'completed' &&
+    latest?.successful === true &&
+    latest.evidenceIds.some((id) =>
+      roadmap.evidence.some((entry) => entry.id === id && entry.class === 'observedOutcome'),
+    );
+  return [
+    item.signal === undefined
+      ? 'Signal: unknown'
+      : `${item.signal.metric}: target ${String(item.signal.target)} ${item.signal.unit}`,
+    `Baseline: ${typeof baseline === 'number' ? String(baseline) : 'unknown'}`,
+    latest === undefined
+      ? 'Latest measurement: unknown'
+      : `Latest measurement: ${String(latest.value)} (${latest.observedAt})`,
+    ...(item.status === 'completed'
+      ? [
+          achieved
+            ? 'Achieved: supported by measured outcome evidence'
+            : 'Completed status recorded; achievement not demonstrated by measured evidence',
+        ]
+      : []),
+    ...evidence.map((entry) => `Evidence: ${entry}`),
+    ...roadmap.relationships
+      .filter((entry) => entry.type === 'supports' && entry.to === item.id)
+      .map((entry) => {
+        const source = roadmap.items.find((candidate) => candidate.id === entry.from);
+        const ids = source ? itemEvidenceIds(source, roadmap) : [];
+        return `Supporting work: ${source?.title ?? entry.from} (${source?.status ?? 'unknown'}). Expected impact: ${entry.expectedImpact ?? 'unknown'}. Evidence: ${ids.length === 0 ? 'unknown' : ids.join(', ')}`;
+      }),
+  ];
+}
+
+export function childRoadmapLink(path: string): string | undefined {
+  const segments = path.split('/');
+  if (
+    !path ||
+    path.startsWith('/') ||
+    segments.some(
+      (part) => part === '..' || part === '.' || !part || !/^[a-zA-Z0-9_ .-]+$/.test(part),
+    )
+  )
+    return undefined;
+  return `../${segments.map(encodeURIComponent).join('/')}/.roadmap/roadmap.html`;
 }

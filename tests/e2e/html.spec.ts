@@ -34,7 +34,7 @@ const state: Roadmap = {
   relationships: [{ from: 'del-html', to: 'out-adoption', type: 'supports' }],
   evidence: [],
   recommendations: [],
-  extensions: {},
+  extensions: { 'rmp/view': { deliveryWindows: ['30 days', '60 days', '90 days'] } },
 };
 
 test('supports offline keyboard navigation and filtering', async ({ page }) => {
@@ -154,4 +154,49 @@ test('saving a draft keeps tab and filter preferences after reload', async ({ pa
   );
   await expect(page.getByRole('combobox', { name: 'Filter by status' })).toHaveValue('active');
   await expect(page.getByRole('button', { name: 'Save roadmap', exact: true })).toBeDisabled();
+});
+
+test('undated roadmap edits save without introducing planning windows', async ({ page }) => {
+  let current = { ...structuredClone(state), extensions: {} };
+  let saved = false;
+  await page.route('http://rmp.test/**', async (route) => {
+    if (route.request().method() === 'POST') {
+      const payload = route.request().postDataJSON() as {
+        itemEdits: Record<string, { title: string }>;
+      };
+      expect(payload).not.toHaveProperty('deliveryWindows');
+      current = {
+        ...current,
+        revision: current.revision + 1,
+        items: current.items.map((item) => ({
+          ...item,
+          title: payload.itemEdits[item.id]?.title ?? item.title,
+        })),
+      };
+      saved = true;
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, revision: current.revision }),
+      });
+    } else {
+      await route.fulfill({
+        contentType: 'text/html',
+        body: renderHtml(current, { stateScope: 'undated-save', defaultView: 'outcome' }),
+      });
+    }
+  });
+  await page.goto('http://rmp.test/');
+  await page.getByRole('tab', { name: 'Delivery', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Edit first delivery window' })).toHaveCount(0);
+  await expect(page.locator('[data-delivery-status="active"]')).toContainText('Standalone HTML');
+  await page.getByRole('tab', { name: 'Outcomes', exact: true }).click();
+  await page
+    .locator('#view-outcome [data-edit-field="title"]')
+    .fill('Help more repositories stay current');
+  await page.getByRole('button', { name: 'Save roadmap', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-revision', '5');
+  expect(saved).toBe(true);
+  await expect(page.locator('#view-outcome [data-edit-field="title"]')).toHaveText(
+    'Help more repositories stay current',
+  );
 });

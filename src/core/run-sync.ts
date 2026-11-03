@@ -12,6 +12,9 @@ import {
   sourceHealthMessage,
 } from './source-health.js';
 import { contentId } from '../utils/ids.js';
+import { assessRoadmap, type QualityFinding } from '../quality/assess.js';
+import { inspectGuidance, type GuidanceCheck } from '../quality/guidance.js';
+import { inspectPortfolio, type PortfolioReport } from '../portfolio/inspect.js';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
@@ -49,6 +52,13 @@ export interface RunSyncOptions {
 }
 
 export interface RunSyncResult {
+  guidance?: GuidanceCheck;
+  assessment?: {
+    revision: number;
+    findings: QualityFinding[];
+    guidance?: GuidanceCheck;
+    portfolio?: PortfolioReport;
+  };
   sourceHealth?: import('../adapters/notion-types.js').SourceHealth;
   degraded?: boolean;
   schemaVersion: '1.0.0';
@@ -320,6 +330,14 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
     if (!validateRoadmap(reconciled.roadmap).valid || consistency.length)
       throw new Error('Invalid reconciled roadmap');
     const writes: TransactionWrite[] = [];
+    const portfolio = await inspectPortfolio(options.root, reconciled.roadmap, current.config);
+    const guidance = await inspectGuidance(options.root);
+    const assessment = {
+      revision: reconciled.roadmap.revision,
+      findings: assessRoadmap(reconciled.roadmap),
+      guidance,
+      ...(portfolio ? { portfolio } : {}),
+    };
     if (options.mode === 'reconcile' || options.mode === 'sync') {
       writes.push({ path: '.roadmap/roadmap.json', content: canonicalJson(reconciled.roadmap) });
       writes.push({
@@ -349,12 +367,13 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
         });
     }
     if (options.mode === 'render' || options.mode === 'sync') {
+      writes.push({ path: '.roadmap/assessment.json', content: canonicalJson(assessment) });
       const format = options.format ?? 'all';
       if (format === 'all' || format === 'markdown')
         writes.push({
           path: 'ROADMAP.md',
           content:
-            renderMarkdown(reconciled.roadmap) +
+            renderMarkdown(reconciled.roadmap, portfolio) +
             (sourceHealth ? `\n## Source freshness\n\n${sourceHealthMessage(sourceHealth)}\n` : ''),
         });
       if (format === 'all' || format === 'html')
@@ -367,6 +386,7 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
                 : defaultRenderHtml(reconciled.roadmap, {
                     defaultView: current.config.views.default,
                     stateScope: resolve(options.root),
+                    ...(portfolio ? { portfolio } : {}),
                   }),
               reconciled.roadmap,
             ),
@@ -382,6 +402,8 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
       mode: options.mode,
       dryRun: options.dryRun ?? false,
       roadmap: reconciled.roadmap,
+      assessment,
+      guidance,
       evidence,
       receipts,
       recommendations: reconciled.recommendations,

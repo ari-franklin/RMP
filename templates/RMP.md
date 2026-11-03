@@ -1,3 +1,5 @@
+<!-- RMP:MANAGED:BEGIN -->
+
 # Roadmap Maintenance Protocol
 
 ## Agent lifecycle
@@ -73,3 +75,61 @@ When maintenance materially changes the roadmap, report the affected items,
 evidence, receipts, and recommendations needing a decision. If maintenance is a
 successful no-op, do not burden the human with an operational update. Preserve
 the existing roadmap when no transition is authorized.
+
+## Decision framing and quality (all roadmaps)
+
+Before proposing roadmap content, identify who uses it, what decision it supports,
+and the planning horizon. Store these as plain text in roadmap
+`extensions["rmp/decision"]`: `audience`, `decision`, and `horizon`. Apply this to
+single-product roadmaps as well as portfolios. A roadmap should explain what
+matters now, how delivery supports outcomes, and what evidence justifies movement.
+
+For each Now item, explain the priority relative to other work in
+`extensions["rmp/quality"].priorityRationale`. Record the basis for confidence in
+`confidenceBasis`, the next uncertainty to resolve in `validationQuestion`, and
+relevant canonical evidence IDs in `evidenceIds` (an array of strings). Confidence
+must distinguish delivery feasibility from expected impact. Missing evidence is a
+question to investigate, never permission to invent facts.
+
+For outcomes, the same quality extension supports `metricKind` (`outcome` or
+`activity`) and a numeric `baseline`. An activity count can be a useful operational
+measure, but completing tasks, installing roadmaps, or writing documents does not
+prove a customer outcome. Identify a meaningful success signal and observed
+baseline when available. Leave unknown baselines explicit in descriptions rather
+than manufacturing a number. Quality findings are advisory; resolve factual gaps
+from evidence and surface genuine strategy decisions without silently changing
+priorities, commitments, success conditions, or outcome definitions.
+
+Use each view for a distinct decision: overview explains current bets and attention;
+outcomes connect intended changes and measures to supporting delivery; delivery
+explains execution state and dependencies; releases explain readiness and shipped
+capabilities. Empty views should explain missing information without suggesting
+unsupported schedules. Never equate a shipped capability with measured impact.
+
+## Optional independently owned child roadmaps
+
+Use `extensions["rmp/portfolio"].children` in `.roadmap/config.json` only for
+explicitly configured independent children. Each entry has `id`, repository-local
+`path`, and `mappings` containing `childItemId`, `parentItemId`, and optional
+`rationale`. Paths must remain inside the repository, including resolved symlinks.
+Do not discover children implicitly or write into a child from the parent sync.
+Children own execution facts; parents own portfolio priorities. Explain scope
+and differing priorities in mapping rationales. Treat status or horizon conflicts,
+missing children, and broken mappings as review findings, not automatic rollups.
+Delivery evidence can support a parent decision but cannot prove its outcome.
+
+## Updating an existing installation
+
+Updating the package alone does not overwrite repository guidance. After updating
+RMP, run `npx rmp upgrade` to refresh this managed section while preserving local
+additions, then `npx rmp sync` to regenerate from existing canonical state and
+evidence. `npx rmp upgrade --dry-run --json` previews whether guidance would change
+without writing. Upgrade does not invent roadmap items, strategy, or commitments.
+Review quality findings and resolve only what available evidence and authority
+support. Portfolio mappings require explicit setup; an upgrade does not create them.
+
+The managed instructions in this section take precedence over conflicting older
+RMP protocol preserved elsewhere in this file. Repository-specific context and
+non-conflicting local rules remain applicable. Never edit the managed boundary
+markers; package upgrades replace only the content within those boundaries.
+<!-- RMP:MANAGED:END -->

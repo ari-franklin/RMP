@@ -68,3 +68,46 @@ describe('renderMarkdown', () => {
     expect(markdown).not.toContain('Uncommitted distant backlog');
   });
 });
+
+it('explains outcome measures and unknowns instead of repeating overview cards', () => {
+  const markdown = renderMarkdown(state);
+  expect(markdown).toContain('completed priorities: target 5 priorities');
+  expect(markdown).toContain('Baseline: unknown');
+  expect(markdown).toContain('Latest measurement: unknown');
+  expect(markdown).toContain('Provisional quality findings');
+});
+
+it('includes mapped child state and explains missing or unsafe child navigation', () => {
+  const report = {
+    children: [
+      {
+        id: 'child',
+        path: 'products/test',
+        title: 'Product',
+        revision: 3,
+        state: 'available' as const,
+        items: [
+          {
+            childItemId: 'a',
+            parentItemId: 'b',
+            title: 'Mapping',
+            status: 'active' as const,
+            horizon: 'now' as const,
+            parentStatus: 'proposed' as const,
+            parentHorizon: 'next' as const,
+            evidenceIds: [],
+          },
+        ],
+      },
+    ],
+    findings: [{ code: 'conflict', message: 'Review mismatch' }],
+  };
+  const markdown = renderMarkdown(state, report);
+  expect(markdown).toContain('[Product](products/test/.roadmap/roadmap.html)');
+  expect(markdown).toContain('child active / now; parent proposed / next');
+  expect(markdown).toContain('Review mismatch');
+  const child = report.children[0];
+  if (child === undefined) throw new Error('Missing child');
+  child.path = '../escape';
+  expect(renderMarkdown(state, report)).not.toContain('[Product]');
+});

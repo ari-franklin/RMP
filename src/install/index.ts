@@ -13,3 +13,4 @@ export {
   type InstallPromptRequest,
   type InstallResult,
 } from './install.js';
+export { upgradeRmp, type UpgradeOptions, type UpgradeResult } from './upgrade.js';

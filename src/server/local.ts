@@ -10,6 +10,9 @@ import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import { loadConfig } from '../config/index.js';
+import { assessRoadmap } from '../quality/assess.js';
+import { inspectGuidance } from '../quality/guidance.js';
+import { inspectPortfolio } from '../portfolio/inspect.js';
 
 import { type HtmlTransform, renderHtml, renderMarkdown } from '../renderers/index.js';
 import { validateRoadmap } from '../schemas/index.js';
@@ -197,7 +200,18 @@ export async function saveRoadmapChanges(
         },
       ),
     );
+    const portfolio = await inspectPortfolio(root, validated.value, config.config);
+    const guidance = await inspectGuidance(root);
     await new RepositoryTransaction(root).commit([
+      {
+        path: '.roadmap/assessment.json',
+        content: canonicalJson({
+          revision: validated.value.revision,
+          findings: assessRoadmap(validated.value),
+          guidance,
+          ...(portfolio ? { portfolio } : {}),
+        }),
+      },
       { path: '.roadmap/roadmap.json', content: canonicalJson(validated.value) },
       {
         path: '.roadmap/roadmap.html',
@@ -206,6 +220,7 @@ export async function saveRoadmapChanges(
             renderHtml(validated.value, {
               defaultView: config.config.views.default,
               stateScope: resolve(root),
+              ...(portfolio ? { portfolio } : {}),
             }),
             validated.value,
           ),
@@ -215,7 +230,7 @@ export async function saveRoadmapChanges(
       {
         path: 'ROADMAP.md',
         content:
-          renderMarkdown(validated.value) +
+          renderMarkdown(validated.value, portfolio) +
           (health ? `\n## Source freshness\n\n${sourceHealthMessage(health)}\n` : ''),
       },
     ]);

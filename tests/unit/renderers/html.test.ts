@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Roadmap, RoadmapItem } from '../../../src/types/index.js';
+import type { PortfolioReport } from '../../../src/portfolio/inspect.js';
 import { renderHtml } from '../../../src/renderers/html.js';
 
 function item(
@@ -161,9 +162,10 @@ describe('renderHtml', () => {
     expect(html).toMatch(/id="view-release"[\s\S]+?data-pattern="gantt-release"/);
   });
 
-  it('renders measured outcome roadmaps without using kanban for delivery', () => {
+  it('preserves explicitly configured planning tracks and editing', () => {
     const state = roadmap();
     state.items = state.items.filter((entry) => entry.kind !== 'release');
+    state.extensions['rmp/view'] = { deliveryWindows: ['30 days', '60 days', '90 days'] };
 
     const html = renderHtml(state);
 
@@ -186,7 +188,7 @@ describe('renderHtml', () => {
     expect(html).not.toContain('Open with rmp serve to save');
   });
 
-  it('keeps completed work out of the outcomes roadmap', () => {
+  it('shows completed supporting work without treating delivery as outcome achievement', () => {
     const state = roadmap();
     const delivery = state.items.find((entry) => entry.id === 'del-cli');
     if (delivery === undefined) throw new Error('Expected delivery fixture');
@@ -195,7 +197,9 @@ describe('renderHtml', () => {
     const html = renderHtml(state);
     const outcomePanel = html.match(/id="view-outcome"[\s\S]+?id="view-delivery"/)?.[0] ?? '';
 
-    expect(outcomePanel).not.toContain('Ship offline CLI');
+    expect(outcomePanel).toContain('Supporting work: Ship offline CLI (completed)');
+    expect(outcomePanel).not.toContain('data-item-id="del-cli"');
+    expect(outcomePanel).not.toContain('Achieved:');
   });
 
   it('leaves browser-created outcomes untagged until they have a workflow artifact', () => {
@@ -302,4 +306,92 @@ describe('renderHtml', () => {
     expect(html).toContain('font-family:"Geist"');
     expect(html).not.toContain('Canonical roadmap state is unchanged');
   });
+});
+
+describe('decision-oriented outcomes', () => {
+  it('shows evidence, uncertainty and supporting impact while preserving editing', () => {
+    const state = roadmap();
+    state.extensions['rmp/decision'] = {
+      audience: 'Maintainers',
+      horizon: 'This year',
+      decision: 'Where to focus?',
+    };
+    const html = renderHtml(state);
+    expect(html).toContain('Where to focus?');
+    expect(html).toContain('Baseline: unknown');
+    expect(html).toContain('Latest measurement: 10');
+    expect(html).toContain('Expected impact: Adoption');
+    expect(html).toContain('ev-metric');
+    expect(html).toContain('Provisional quality findings');
+    expect(html).toContain('data-edit-field="title"');
+  });
+});
+
+it('keeps completed outcomes visible and distinguishes unsupported achievement', () => {
+  const state = roadmap();
+  const outcome = state.items[0];
+  if (outcome === undefined) throw new Error('Missing outcome');
+  outcome.status = 'completed';
+  expect(renderHtml(state)).toContain('achievement not demonstrated by measured evidence');
+  const measurement = outcome.measurements?.[0];
+  if (measurement === undefined) throw new Error('Missing measurement');
+  measurement.successful = true;
+  expect(renderHtml(state)).toContain('Achieved: supported by measured outcome evidence');
+});
+
+it('renders independent child snapshots with safe local navigation', () => {
+  const report: PortfolioReport = {
+    children: [
+      {
+        id: 'product',
+        path: 'products/my app',
+        title: 'Product',
+        revision: 4,
+        state: 'available' as const,
+        items: [
+          {
+            childItemId: 'child',
+            evidenceIds: [],
+            parentItemId: 'parent',
+            title: 'Child work',
+            status: 'active',
+            horizon: 'now',
+            parentStatus: 'proposed',
+            parentHorizon: 'next',
+          },
+        ],
+      },
+    ],
+    findings: [{ code: 'conflict', message: 'Review parent priority' }],
+  };
+  const html = renderHtml(roadmap(), { portfolio: report });
+  expect(html).toContain('../products/my%20app/.roadmap/roadmap.html');
+  expect(html).toContain('child active / now; parent proposed / next');
+  expect(html).toContain('Review parent priority');
+  const child = report.children[0];
+  if (child === undefined) throw new Error('Missing child');
+  child.path = '../escape';
+  expect(renderHtml(roadmap(), { portfolio: report })).not.toContain('href="../../escape');
+});
+
+it('uses status flow for undated delivery without manufacturing planning windows', () => {
+  const html = renderHtml(roadmap(), { defaultView: 'outcome' });
+  const delivery = html.match(/id="view-delivery"[\s\S]+?id="view-release"/)?.[0] ?? '';
+  expect(delivery).toContain('data-delivery-status="blocked"');
+  expect(delivery).toContain('Supports: Increase adoption');
+  expect(delivery).not.toContain('30 days');
+  expect(delivery).not.toContain('delivery-plan-axis');
+  expect(html).toContain('provisional findings');
+});
+
+it('shows evidenced delivery dates without assigning undated work a date', () => {
+  const state = roadmap();
+  const deliverable = state.items.find((item) => item.kind === 'deliverable');
+  if (deliverable === undefined) throw new Error('Missing delivery');
+  deliverable.schedule = { precision: 'exact', date: '2026-11-15', evidenceIds: ['ev-plan'] };
+  const html = renderHtml(state);
+  expect(html).toContain('data-delivery-schedule');
+  expect(html).toContain('Committed: 2026-11-15');
+  expect(html).toContain('Date not evidenced');
+  expect(html).not.toContain('data-delivery-window="0"');
 });

@@ -4,7 +4,7 @@ export const formatRegistry: Readonly<Record<RoadmapFormat, FormatDefinition>> =
   'outcome-lanes': {
     id: 'outcome-lanes',
     label: 'Outcome lanes',
-    rationale: 'Measured outcomes are the primary organizing frame.',
+    rationale: 'Outcomes and their success signals are the primary organizing frame.',
   },
   'now-next-later': {
     id: 'now-next-later',

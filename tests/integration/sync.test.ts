@@ -88,6 +88,7 @@ describe('runSync', () => {
     });
 
     expect(result.changedPaths).toEqual([
+      '.roadmap/assessment.json',
       '.roadmap/history.jsonl',
       '.roadmap/roadmap.html',
       '.roadmap/roadmap.json',
@@ -138,7 +139,11 @@ describe('runSync', () => {
     });
 
     expect(collect).not.toHaveBeenCalled();
-    expect(result.changedPaths).toEqual(['.roadmap/roadmap.html', 'ROADMAP.md']);
+    expect(result.changedPaths).toEqual([
+      '.roadmap/assessment.json',
+      '.roadmap/roadmap.html',
+      'ROADMAP.md',
+    ]);
   });
 
   it('is a no-op when synchronized state and views are unchanged', async () => {
@@ -179,7 +184,7 @@ describe('runSync', () => {
 
     const result = await runSync({ root, mode: 'render', format });
 
-    expect(result.changedPaths).toEqual(expectedPaths);
+    expect(result.changedPaths).toEqual(['.roadmap/assessment.json', ...expectedPaths]);
   });
 
   it('preserves every artifact when rendering fails', async () => {

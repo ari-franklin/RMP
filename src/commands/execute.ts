@@ -1,3 +1,4 @@
+import { upgradeRmp, type UpgradeOptions, type UpgradeResult } from '../install/upgrade.js';
 import { sourceHealthMessage } from '../core/source-health.js';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -18,6 +19,7 @@ export interface CommandDependencies {
   install: (options: InstallOptions) => Promise<InstallResult>;
   sync: (options: RunSyncOptions) => Promise<RunSyncResult>;
   validate: (root: string) => Promise<ValidationCommandResult>;
+  upgrade?: (options: UpgradeOptions) => Promise<UpgradeResult>;
   serve?: (options: { root: string; port?: number }) => Promise<{ url: string }>;
 }
 
@@ -27,7 +29,8 @@ export interface CliExecutionResult {
   stderr: string;
 }
 
-type Command = 'init' | 'validate' | 'collect' | 'reconcile' | 'render' | 'sync' | 'serve';
+type Command =
+  'init' | 'validate' | 'collect' | 'reconcile' | 'render' | 'sync' | 'serve' | 'upgrade';
 
 async function validateRepository(root: string): Promise<ValidationCommandResult> {
   try {
@@ -75,7 +78,7 @@ export async function executeCli(
 ): Promise<CliExecutionResult> {
   const [candidate, ...args] = argv;
   if (
-    !['init', 'validate', 'collect', 'reconcile', 'render', 'sync', 'serve'].includes(
+    !['init', 'validate', 'collect', 'reconcile', 'render', 'sync', 'serve', 'upgrade'].includes(
       candidate ?? '',
     )
   ) {
@@ -100,6 +103,13 @@ export async function executeCli(
     });
     const root = resolve(values.root ?? '.');
     const json = values.json ?? false;
+    if (command === 'upgrade') {
+      const result = await (dependencies.upgrade ?? upgradeRmp)({
+        root,
+        dryRun: values['dry-run'] ?? false,
+      });
+      return success(command, result, json);
+    }
     if (command === 'init') {
       const result = await dependencies.install({
         root,
@@ -138,6 +148,8 @@ export async function executeCli(
       format: format as NonNullable<RunSyncOptions['format']>,
     });
     const output = success(command, result, json);
+    if (result.guidance && result.guidance.state !== 'current' && !json)
+      output.stdout += `${result.guidance.message}\n`;
     if (result.degraded) output.exitCode = 1;
     if (result.sourceHealth && !json) {
       const message = sourceHealthMessage(result.sourceHealth) + '\n';

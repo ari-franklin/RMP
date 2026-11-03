@@ -1,13 +1,22 @@
 import { createHash } from 'node:crypto';
 
+import { assessRoadmap } from '../quality/assess.js';
+import type { PortfolioReport } from '../portfolio/inspect.js';
 import type { RoadmapFormat } from '../formats/index.js';
 import type { Roadmap, RoadmapItem } from '../types/index.js';
-import { buildRoadmapViewModel, type ProjectedItem, type RoadmapProjection } from './view-model.js';
+import {
+  buildRoadmapViewModel,
+  outcomeDetails,
+  childRoadmapLink,
+  type ProjectedItem,
+  type RoadmapProjection,
+} from './view-model.js';
 
 /** Trusted application code only; never loaded from repository configuration. */
 export type HtmlTransform = (html: string, roadmap: Roadmap) => string;
 
 export interface HtmlRenderOptions {
+  portfolio?: PortfolioReport;
   stateScope?: string;
   audience?: string;
   horizon?: string;
@@ -160,13 +169,14 @@ function nowNextLater(
   namespace: string,
   stage?: 'designed' | 'planned',
   editable = false,
+  roadmap?: Roadmap,
 ): string {
   return `<div class="pattern-now-next-later horizon-grid">${(['now', 'next', 'later'] as const)
     .map((horizon) => {
       const laneItems = items.filter((item) => item.horizon === horizon);
       return `<section class="lane" data-drop-horizon="${horizon}" aria-labelledby="lane-${namespace}-${horizon}">
         <h3 id="lane-${namespace}-${horizon}">${horizon.charAt(0).toUpperCase()}${horizon.slice(1)} <span class="lane-count">${String(laneItems.length)}</span></h3>
-        ${laneItems.map((item) => overviewCard(item, stage, editable)).join('') || '<p class="muted">No work scheduled.</p>'}
+        ${laneItems.map((item) => overviewCard(item, stage, editable).replace('</footer>', `</footer>${roadmap === undefined ? '' : list(outcomeDetails(item, roadmap), '')}`)).join('') || '<p class="muted">No items in this horizon.</p>'}
       </section>`;
     })
     .join('')}</div>`;
@@ -178,8 +188,39 @@ function deliveryPlan(projection: RoadmapProjection, roadmap: Roadmap): string {
     typeof viewExtension === 'object' && 'deliveryWindows' in viewExtension
       ? stringList((viewExtension as { deliveryWindows?: unknown }).deliveryWindows)
       : [];
-  const deliveryWindows =
-    configuredWindows.length === 3 ? configuredWindows : ['30 days', '60 days', '90 days'];
+  const deliveryWindows = configuredWindows;
+  if (configuredWindows.length !== 3) {
+    if (projection.items.length === 0)
+      return '<p>No delivery work is defined. Add outputs that support an outcome before planning execution.</p>';
+    const evidenced = (item: ProjectedItem): boolean =>
+      item.schedule?.precision !== undefined &&
+      item.schedule.precision !== 'none' &&
+      item.schedule.evidenceIds.some((id) => roadmap.evidence.some((entry) => entry.id === id));
+    const rows = (items: ProjectedItem[]): string =>
+      items
+        .map((item) => {
+          const support = projection.relationships
+            .filter((entry) => entry.type === 'supports' && entry.from === item.id)
+            .map(
+              (entry) =>
+                roadmap.items.find((candidate) => candidate.id === entry.to)?.title ?? entry.to,
+            );
+          return `<article class="roadmap-card" data-item data-status="${item.status}" data-horizon="${item.horizon}"><h4>${escapeHtml(item.title)}</h4><p>${escapeHtml(item.status)} · horizon ${escapeHtml(item.horizon)} · ${escapeHtml(item.confidence)} confidence</p><p>Supports: ${support.length === 0 ? 'Outcome link not recorded' : support.map(escapeHtml).join(' · ')}</p><p>${evidenced(item) ? escapeHtml(item.scheduleLabel ?? 'Schedule evidence recorded; date unavailable') : 'Date not evidenced'}</p></article>`;
+        })
+        .join('');
+    if (projection.items.some(evidenced))
+      return `<div data-delivery-schedule><p>Evidence-backed delivery dates and forecasts; undated work stays explicit.</p>${rows(projection.items)}</div>`;
+    return `<div class="delivery-status-flow"><p>Delivery grouped by recorded status. Horizons indicate sequence; no planning dates are inferred.</p>${(
+      ['active', 'blocked', 'proposed', 'completed', 'cancelled'] as const
+    )
+      .map((status) => {
+        const items = projection.items.filter((item) => item.status === status);
+        return items.length === 0
+          ? ''
+          : `<section data-delivery-status="${status}"><h3>${escapeHtml(status)} (${String(items.length)})</h3>${rows(items)}</section>`;
+      })
+      .join('')}</div>`;
+  }
   const deliverables = projection.items.filter((item) => item.kind === 'deliverable');
   const milestones = projection.items.filter((item) => item.kind === 'milestone');
   const outcomesById = new Map(
@@ -223,12 +264,17 @@ function deliveryPlan(projection: RoadmapProjection, roadmap: Roadmap): string {
     unassigned.length === 0
       ? ''
       : `<section class="delivery-plan-group"><h3>Other outputs <span>${String(unassigned.length)}</span></h3>${unassigned.map((item) => row(item, true)).join('')}</section>`;
-  if (!groups && !remaining) return '<p>No delivery work is defined.</p>';
-  return `<div class="pattern-delivery-plan"><div class="delivery-plan-axis"><span>Output</span><span contenteditable="true" role="textbox" aria-label="Edit first delivery window" data-delivery-window="0">${escapeHtml(deliveryWindows[0] ?? '30 days')}</span><span contenteditable="true" role="textbox" aria-label="Edit second delivery window" data-delivery-window="1">${escapeHtml(deliveryWindows[1] ?? '60 days')}</span><span contenteditable="true" role="textbox" aria-label="Edit third delivery window" data-delivery-window="2">${escapeHtml(deliveryWindows[2] ?? '90 days')}</span></div>${groups}${remaining}</div>`;
+  if (!groups && !remaining)
+    return '<p>No delivery work is defined. Add outputs that support an outcome before planning execution.</p>';
+  return `<div class="pattern-delivery-plan"><div class="delivery-plan-axis"><span>Output</span><span contenteditable="true" role="textbox" aria-label="Edit first delivery window" data-delivery-window="0">${escapeHtml(deliveryWindows[0] ?? '')}</span><span contenteditable="true" role="textbox" aria-label="Edit second delivery window" data-delivery-window="1">${escapeHtml(deliveryWindows[1] ?? '')}</span><span contenteditable="true" role="textbox" aria-label="Edit third delivery window" data-delivery-window="2">${escapeHtml(deliveryWindows[2] ?? '')}</span></div>${groups}${remaining}</div>`;
 }
 
-function outcomeLanes(items: ProjectedItem[], stage?: 'designed' | 'planned'): string {
-  return `<div class="outcome-actions"><button id="add-outcome" type="button">+ Add outcome</button></div><div class="pattern-outcome-lanes">${nowNextLater(items, 'outcomes', stage, true)}</div>`;
+function outcomeLanes(
+  items: ProjectedItem[],
+  stage?: 'designed' | 'planned',
+  roadmap?: Roadmap,
+): string {
+  return `<div class="outcome-actions"><button id="add-outcome" type="button">+ Add outcome</button></div><div class="pattern-outcome-lanes">${nowNextLater(items, 'outcomes', stage, true, roadmap)}</div>`;
 }
 
 function matrix(items: ProjectedItem[]): string {
@@ -292,7 +338,7 @@ function gantt(items: ProjectedItem[]): string {
     )
     .join('');
   if (!entries && !markers) {
-    return '<div class="pattern-gantt-release timeline"><p>No releases are defined.</p></div>';
+    return '<div class="pattern-gantt-release timeline"><p>No releases are defined. Add a release when readiness or shipped capability needs tracking; dates require evidence.</p></div>';
   }
   return `<div class="pattern-gantt-release release-timeline">${entries ? `<section class="release-dated"><h3>Published <span>${String(dated.length)}</span></h3><div class="timeline">${entries}</div></section>` : ''}${markers ? `<section class="release-undated"><h3>Upcoming / date open <span>${String(undated.length)}</span></h3><div class="timeline">${markers}</div></section>` : ''}</div>`;
 }
@@ -570,7 +616,7 @@ function script(revision: number, stateScope?: string): string {
     saveButton.disabled = true;
     saveStatus.textContent = 'Saving...';
     try {
-      const response = await fetch('/api/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ roadmapRevision: ${String(revision)}, horizonMoves: draft.horizonMoves || {}, deliveryWindows: draft.deliveryWindows || defaultDeliveryWindows, itemEdits: draft.itemEdits || {}, newOutcomes: draft.newOutcomes || [] }) });
+      const response = await fetch('/api/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ roadmapRevision: ${String(revision)}, horizonMoves: draft.horizonMoves || {}, ...(defaultDeliveryWindows.length === 3 ? { deliveryWindows: draft.deliveryWindows || defaultDeliveryWindows } : {}), itemEdits: draft.itemEdits || {}, newOutcomes: draft.newOutcomes || [] }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Save failed');
       clearState();
@@ -585,7 +631,7 @@ function script(revision: number, stateScope?: string): string {
     const draft = readState();
     if (location.protocol === 'file:') {
       saveStatus.textContent = 'Saving...';
-      location.href = 'http://127.0.0.1:4177/#rmp-save=' + encodeURIComponent(JSON.stringify({ horizonMoves: draft.horizonMoves || {}, deliveryWindows: draft.deliveryWindows || defaultDeliveryWindows, itemEdits: draft.itemEdits || {}, newOutcomes: draft.newOutcomes || [] }));
+      location.href = 'http://127.0.0.1:4177/#rmp-save=' + encodeURIComponent(JSON.stringify({ horizonMoves: draft.horizonMoves || {}, ...(defaultDeliveryWindows.length === 3 ? { deliveryWindows: draft.deliveryWindows || defaultDeliveryWindows } : {}), itemEdits: draft.itemEdits || {}, newOutcomes: draft.newOutcomes || [] }));
       return;
     }
     await saveDraft(draft);
@@ -644,7 +690,36 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
   const model = buildRoadmapViewModel(roadmap);
   const selected = options.format ?? model.format.selected;
   const frame = strategyFrame(roadmap);
-  const horizon = options.horizon ?? 'Now / Next / Later';
+  const decision = roadmap.extensions['rmp/decision'] ?? {};
+  const audience =
+    options.audience ?? (typeof decision.audience === 'string' ? decision.audience : undefined);
+  const decisionQuestion =
+    options.decision ?? (typeof decision.decision === 'string' ? decision.decision : undefined);
+  const horizon =
+    options.horizon ??
+    (typeof decision.horizon === 'string' ? decision.horizon : 'Now / Next / Later');
+  const findings = [...assessRoadmap(roadmap), ...(options.portfolio?.findings ?? [])];
+  const qualityContent = `<section><h3>Provisional quality findings</h3><p>Advisory findings preserve recorded state and require explicit decisions where strategy is unresolved.</p>${list(
+    findings.map(
+      (finding) => `${finding.itemId === undefined ? '' : finding.itemId + ': '}${finding.message}`,
+    ),
+    'No quality gaps detected.',
+  )}</section>`;
+  const portfolioContent =
+    options.portfolio === undefined
+      ? ''
+      : `<section><h3>Child roadmaps</h3><p>Independent snapshots; parent priorities remain authoritative.</p>${options.portfolio.children
+          .map((child) => {
+            const href = child.state === 'available' ? childRoadmapLink(child.path) : undefined;
+            return `<section><h4>${href === undefined ? escapeHtml(child.title ?? child.id) : `<a href="${escapeHtml(href)}">${escapeHtml(child.title ?? child.id)}</a>`}</h4><p>${escapeHtml(child.state)} · revision ${child.revision === undefined ? 'unknown' : String(child.revision)} · source ${escapeHtml(child.path)}${child.sourceHash === undefined ? '' : ` · snapshot ${escapeHtml(child.sourceHash)}`}</p>${list(
+              child.items.map(
+                (item) =>
+                  `${item.title}: child ${item.status} / ${item.horizon}; parent ${item.parentStatus} / ${item.parentHorizon}; evidence ${item.evidenceIds.length === 0 ? 'unknown' : item.evidenceIds.join(', ')}`,
+              ),
+              'No mapped items available.',
+            )}</section>`;
+          })
+          .join('')}</section>`;
   const decisionSections = [
     optionalListSection('Next actions', frame.nextActions),
     optionalListSection('Deferrals', frame.deferrals),
@@ -677,15 +752,15 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
     .map(([view, label, id]) => {
       const projection = view === 'context' ? model.views.overview : model.views[view];
       let content: string;
-      if (view === 'context') content = contextContent;
+      if (view === 'context') content = contextContent + qualityContent + portfolioContent;
       else if (view === 'dependency') content = relationshipList(roadmap);
       else if (view === 'history') content = evidenceList(roadmap);
       else if (view === 'outcome')
-        content = `<div class="pattern pattern-outcome-lanes" data-pattern="outcome-lanes"><p class="pattern-note">Outcomes pair desired movement with measures and supporting work.</p>${outcomeLanes(projection.items, workflowStage(roadmap))}</div>`;
+        content = `<div class="pattern pattern-outcome-lanes" data-pattern="outcome-lanes"><p class="pattern-note">Outcomes pair desired movement with measures and supporting work.</p>${outcomeLanes(projection.items, workflowStage(roadmap), roadmap)}</div>`;
       else if (view === 'release') {
         content = pattern('gantt-release', projection, view);
       } else
-        content = `<div class="pattern pattern-delivery-plan" data-pattern="delivery-plan"><p class="pattern-note">Outputs are arranged as horizontal planning tracks. Horizon indicates sequence without implying unsupported dates.</p>${deliveryPlan(projection, roadmap)}</div>`;
+        content = `<div class="pattern pattern-delivery-plan" data-pattern="delivery-plan"><p class="pattern-note">Delivery shows recorded status, configured planning windows, or evidence-backed dates. Horizons alone do not imply dates.</p>${deliveryPlan(projection, roadmap)}</div>`;
       return `<section id="${id}" class="tabpanel" role="tabpanel" aria-labelledby="tab-${view}"${view === defaultView ? '' : ' hidden'}><h3>${label}</h3>${content}</section>`;
     })
     .join('');
@@ -699,15 +774,15 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
     `${String(activeCount)} active`,
     ...(proposedCount === 0 ? [] : [`${String(proposedCount)} proposed`]),
     horizon,
-    ...(options.audience === undefined ? [] : [`Audience: ${options.audience}`]),
-    ...(options.decision === undefined ? [] : [`Decision: ${options.decision}`]),
+    ...(audience === undefined ? [] : [`Audience: ${audience}`]),
+    ...(decisionQuestion === undefined ? [] : [`Decision: ${decisionQuestion}`]),
   ];
 
   return `<!doctype html>
 <html lang="en" data-revision="${String(roadmap.revision)}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(roadmap.title)}</title><style>${styles()}${premiumStyles()}${releaseTimelineStyles()}${deliveryPlanStyles()}</style></head>
 <body><main><div class="wrap">
-  <header><p class="muted">Roadmap revision ${String(model.revision)} · Schema ${escapeHtml(model.schemaVersion)}</p><h1>${escapeHtml(model.title)}</h1><p class="metadata">${metadata.map(escapeHtml).join(' · ')}</p></header>
+  <header><p class="muted">Roadmap revision ${String(model.revision)} · Schema ${escapeHtml(model.schemaVersion)}</p><h1>${escapeHtml(model.title)}</h1><p class="metadata">${metadata.map(escapeHtml).join(' · ')} · <span class="quality-summary">${String(findings.length)} provisional findings — see Context</span></p></header>
   <section id="roadmap-views" aria-labelledby="roadmap-heading"><h2 id="roadmap-heading">Roadmap</h2><div class="toolbar"><label>Status<select aria-label="Filter by status" data-filter="status"><option value="all">All statuses</option><option value="active">Active</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="proposed">Proposed</option></select></label><label>Horizon<select aria-label="Filter by horizon" data-filter="horizon"><option value="all">All horizons</option><option value="now">Now</option><option value="next">Next</option><option value="later">Later</option></select></label><button id="undo-change" type="button" aria-label="Undo last change" disabled>Undo</button><button id="save-roadmap" class="primary-save" type="button" disabled>Save roadmap</button><span id="save-status" class="save-status" role="status"></span></div><div class="tabs" role="tablist" aria-label="Roadmap views">${tabs.map(([view, label, id]) => `<button id="tab-${view}" type="button" role="tab" aria-controls="${id}" aria-selected="${String(view === defaultView)}" tabindex="${view === defaultView ? '0' : '-1'}">${label}</button>`).join('')}</div>${panels}</section>
 </div></main><script type="application/json" id="roadmap-data">${embeddedData}</script><script>${script(roadmap.revision, options.stateScope).replaceAll('view-overview', defaultPanelId)}</script></body></html>\n`;
 }

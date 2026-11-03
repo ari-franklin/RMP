@@ -12,6 +12,7 @@ Usage:
   rmp --version
   rmp --help
   rmp serve [--root PATH] [--port 4177]
+  rmp upgrade [--root PATH] [--dry-run] [--json]
 `;
 
 export async function runCli(argv: string[] = process.argv.slice(2)): Promise<number> {

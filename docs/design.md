@@ -391,3 +391,41 @@ observed.
 - Organization-wide portfolio aggregation across repositories
 - Policy for signing or cryptographically verifying transition receipts
 - Bidirectional writes to external planning providers
+
+## Decision quality and guidance upgrades
+
+Sync and browser saves atomically regenerate `.roadmap/assessment.json` with
+advisory findings and declared child snapshots alongside the readable views.
+Guidance inspection is read-only; outdated or invalid guidance is reported rather
+than silently overwritten. Child snapshots identify saved revision and content
+hash, and never imply the child has been freshly reconciled with live evidence.
+
+All roadmaps can declare `extensions["rmp/decision"]` with `audience`, `decision`,
+and `horizon`. Items can declare `extensions["rmp/quality"]` with
+`priorityRationale`, `confidenceBasis`, `validationQuestion`, and `evidenceIds`.
+Outcomes additionally support `metricKind` (`outcome` or `activity`) and numeric
+`baseline`. Deterministic quality assessment is advisory and preserves canonical
+state. Activity measures are useful supporting signals, not proof of impact.
+Missing evidence should yield an actionable validation question.
+
+Overview directs attention; outcomes connect measures to supporting work;
+delivery explains execution and dependencies; releases explain readiness and
+shipped capabilities. These are distinct decisions, even in a single project.
+
+Managed `RMP.md` guidance is package-owned only between exact boundary markers.
+`rmp upgrade` detects the single active protocol link in the `AGENTS.md` roadmap
+maintenance section and refreshes that file in a repository transaction. Without
+an activation section it defaults to root `RMP.md`. Ambiguous, broken, remote,
+or escaping links fail; custom protocol paths are never silently ignored. Legacy content
+is preserved below an explicit managed-precedence notice; custom additions stay
+outside the section. Invalid boundaries and symbolic-link targets fail without
+writes. Content hashes identify guidance revisions. Dry-run performs no writes.
+A package update alone leaves installed guidance intact. Upgrade followed by sync
+refreshes instructions and projections without manufacturing strategic changes.
+
+Optional independent children are configured explicitly in
+`extensions["rmp/portfolio"].children`, each with `id`, contained `path`, and
+`mappings` (`childItemId`, `parentItemId`, optional `rationale`). Parent sync reads
+child snapshots only. Children own execution facts; parents own portfolio
+priority. Missing sources, broken mappings, and disagreements become findings,
+never automatic rollups or inferred outcome success.

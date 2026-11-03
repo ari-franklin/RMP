@@ -150,6 +150,23 @@
       "source": "Local implementation and verified automated tests",
       "sourceRef": "plans/003-notion-content-sync/plan.md#n5-verification--2026-10-25",
       "summary": "N5 presentation pipeline and Blogging wrapper implemented; 345 tests, nine E2E and code/coverage gates pass. Actual Blogging visual acceptance blocked by browser URL policy; live migration remains pending."
+    },
+    {
+      "class": "deterministic",
+      "extensions": {
+        "rmp.dev/transition": {
+          "itemId": "del-roadmap-decision-quality",
+          "proposedStatus": "completed",
+          "sourceLinks": [
+            "plans/004-roadmap-quality-upgrades/plan.md"
+          ]
+        }
+      },
+      "id": "ev-local-plan-del-roadmap-decision-quality",
+      "observedAt": "1970-01-01T00:00:00.000Z",
+      "source": "local",
+      "sourceRef": "plans/004-roadmap-quality-upgrades/plan.md",
+      "summary": "Plan explicitly completed for del-roadmap-decision-quality"
     }
   ],
   "extensions": {
@@ -849,6 +866,23 @@
       "kind": "milestone",
       "status": "proposed",
       "title": "GitHub: Validate live release/deployment evidence in a team repository"
+    },
+    {
+      "commitment": "committed",
+      "confidence": "high",
+      "description": "Built and verified decision framing, advisory quality checks, distinct outcome and delivery views, safe guidance upgrades, and optional read-only child roadmap snapshots. These changes apply to single-project roadmaps too. Updating the portfolio dependency, setting up child mappings, and reviewing its real content remain adoption work. Local tests do not prove product outcomes.",
+      "extensions": {
+        "rmp/quality": {
+          "confidenceBasis": "Implementation behavior is verified by the full automated suite and packaged upgrade/browser journeys; live portfolio adoption has not been performed.",
+          "priorityRationale": "The user approved the combined approach after evaluating the portfolio output, with universal changes applying to every roadmap.",
+          "validationQuestion": "After updating the portfolio dependency and configuring mappings, does the roadmap support useful real-content decisions?"
+        }
+      },
+      "horizon": "now",
+      "id": "del-roadmap-decision-quality",
+      "kind": "deliverable",
+      "status": "completed",
+      "title": "Roadmaps expose decision gaps and upgrade guidance safely"
     }
   ],
   "recommendations": [],
@@ -1098,9 +1132,21 @@
       "from": "mil-phase-06-reference-connector",
       "to": "mil-notion-n6",
       "type": "dependsOn"
+    },
+    {
+      "expectedImpact": "Each view explains its own decision, measures and execution context without unsupported precision.",
+      "from": "del-roadmap-decision-quality",
+      "to": "out-browser-muir334r",
+      "type": "supports"
+    },
+    {
+      "expectedImpact": "Expose evidence gaps and parent-child disagreement while preserving canonical authority and local protocol additions.",
+      "from": "del-roadmap-decision-quality",
+      "to": "out-trustworthy-collaboration",
+      "type": "supports"
     }
   ],
-  "revision": 24,
+  "revision": 26,
   "schemaVersion": "1.0.0",
   "title": "RMP Roadmap"
 }
