@@ -166,6 +166,7 @@ export async function collectNotionSource(
     if (!token) throw new NotionFailure('auth');
     const client = new NotionClient(options.config, token, options.transport);
     const schema = validateSchema(await client.schema(), options.config, options.statusOptionIds);
+    const encodedToken = JSON.stringify(token).slice(1, -1);
     const posts = new Map<string, NotionPost>();
     const cursors = new Set<string>();
     let cursor: string | undefined;
@@ -181,6 +182,8 @@ export async function collectNotionSource(
         throw new NotionFailure('schema');
       for (const raw of array(response.results)) {
         const post = normalizePage(raw, options.config, schema);
+        // Normalization can join fragments that passed the raw response checks.
+        if (JSON.stringify(post).includes(encodedToken)) throw new NotionFailure('schema');
         const previous = posts.get(post.pageId);
         if (previous && canonicalJson(previous) !== canonicalJson(post))
           throw new NotionFailure('incomplete');

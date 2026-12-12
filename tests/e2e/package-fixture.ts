@@ -24,7 +24,11 @@ export async function run(
   return execFileAsync(executable, args, {
     cwd,
     encoding: 'utf8',
-    env: { ...process.env, NO_COLOR: '1' },
+    env: Object.fromEntries(
+      Object.entries({ ...process.env, NO_COLOR: '1' }).filter(
+        ([key]) => !/^(RMP_NOTION_TOKEN|NOTION_TOKEN|NOTION_API_KEY)$/i.test(key),
+      ),
+    ),
   });
 }
 

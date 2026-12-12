@@ -98,6 +98,28 @@ describe('Notion sync orchestration', () => {
       expect(result.degraded).toBe(false);
     },
   );
+  it('keeps a credential split across title fragments out of all sync artifacts', async () => {
+    const root = await fixture();
+    await runSync({ root, mode: 'sync', notion: online() });
+    const before = await files(root);
+    const p = page();
+    p.properties.RenamedTitle.title = Array.from(token, (plain_text) => ({ plain_text }));
+    const result = await runSync({
+      root,
+      mode: 'sync',
+      notion: {
+        environment: () => token,
+        transport: transport([json(schema()), json(batch([p]))]),
+      },
+    });
+    expect(result.degraded).toBe(true);
+    expect(result.sourceHealth).toMatchObject({ state: 'stale', errorCode: 'schema' });
+    const after = await files(root);
+    const cache = '.roadmap/sources/notion-posts.json';
+    expect(after[cache]).toBe(before[cache]);
+    expect(JSON.stringify(result)).not.toContain(token);
+    for (const content of Object.values(after)) expect(content).not.toContain(token);
+  });
   it('retains last good data on a late page failure and shows stale status in CLI and HTML', async () => {
     const root = await fixture();
     await runSync({ root, mode: 'sync', notion: online() });
