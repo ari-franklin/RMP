@@ -1,3 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { resolveRepositoryPath } from '../utils/paths.js';
+import { contentId } from '../utils/ids.js';
+import type { RmpConfig } from '../types/index.js';
+import type { Row } from '../adapters/notion-source.js';
 import type { SourceHealth } from '../adapters/notion-types.js';
 
 export function readSourceHealth(text: string | undefined): SourceHealth | undefined {
@@ -5,7 +10,8 @@ export function readSourceHealth(text: string | undefined): SourceHealth | undef
   const value = JSON.parse(text) as Record<string, unknown>;
   if (
     value.provider !== 'notion' ||
-    !['fresh', 'stale', 'offline', 'uninitialized'].includes(String(value.state))
+    typeof value.state !== 'string' ||
+    !['fresh', 'stale', 'offline', 'uninitialized'].includes(value.state)
   )
     throw new Error('Invalid source health');
   const result: SourceHealth = { provider: 'notion', state: value.state as SourceHealth['state'] };
@@ -67,4 +73,68 @@ export function renderSourceNotice(html: string, health: SourceHealth | undefine
     /(<body\b[^>]*>)/i,
     `$1<aside role="status" data-source-health="${health.state}" style="padding:16px;background:#fff4cc;color:#302800;border-bottom:2px solid #9b7500">${text}</aside>`,
   );
+}
+
+export function sourceFiles(config: RmpConfig) {
+  const binding = config.adapters.enabled.includes('notion-source')
+    ? config.adapters.notionSource
+    : undefined;
+  const name = binding ? 'notion-source' : 'notion';
+  return {
+    binding,
+    fingerprint: binding ? contentId('binding', binding) : undefined,
+    cache: binding ? '.roadmap/sources/notion-source.json' : '.roadmap/sources/notion-posts.json',
+    health: `.roadmap/sources/${name}-health.json`,
+  };
+}
+
+export function observationCache(fingerprint: string, rows: Row[]) {
+  return { version: 1, fingerprint, rows, hash: contentId('rows', [fingerprint, rows]) };
+}
+
+function savedHealth(
+  paths: ReturnType<typeof sourceFiles>,
+  healthText?: string,
+  snapshotText?: string,
+) {
+  if (!paths.fingerprint) return readSourceHealth(healthText);
+  if (!healthText) return undefined;
+  try {
+    const record = JSON.parse(healthText) as { fingerprint?: unknown };
+    if (record.fingerprint !== paths.fingerprint) return undefined;
+    const health = readSourceHealth(healthText);
+    if (!health?.lastSuccessfulAt)
+      return health?.state === 'offline' || health?.state === 'uninitialized' ? health : undefined;
+    if (!snapshotText) return undefined;
+    const cache = JSON.parse(snapshotText) as ReturnType<typeof observationCache>;
+    if (
+      cache.version !== 1 ||
+      cache.fingerprint !== paths.fingerprint ||
+      !Array.isArray(cache.rows) ||
+      cache.hash !== contentId('rows', [paths.fingerprint, cache.rows])
+    )
+      return undefined;
+    return health;
+  } catch {
+    // An unreadable generation must never authorize a current or stale notice.
+    return undefined;
+  }
+}
+
+export async function readSourceState(root: string, config: RmpConfig) {
+  const paths = sourceFiles(config);
+  if (!paths.binding && !config.adapters.enabled.includes('notion'))
+    return { health: undefined, healthText: undefined, snapshotText: undefined };
+  async function read(path: string) {
+    const resolved = await resolveRepositoryPath(root, path);
+    try {
+      return await readFile(resolved, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw error;
+    }
+  }
+  const healthText = await read(paths.health);
+  const snapshotText = await read(paths.cache);
+  return { healthText, snapshotText, health: savedHealth(paths, healthText, snapshotText) };
 }

@@ -13,6 +13,7 @@ import type {
 import {
   buildRoadmapViewModel,
   workSummary,
+  notionReviews,
   measureLabel,
   releasePlan,
   horizonLabels,
@@ -27,6 +28,7 @@ import {
 export type HtmlTransform = (html: string, roadmap: Roadmap) => string;
 
 export interface HtmlRenderOptions {
+  showNotionReviews?: boolean;
   portfolio?: PortfolioReport;
   stateScope?: string;
   audience?: string;
@@ -865,6 +867,18 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
     optionalListSection('Risks', frame.risks),
     separateLog ? '' : optionalListSection('Assumptions', frame.assumptions),
   ].join('');
+  const suggestions = [
+    ...notionReviews(roadmap, options.showNotionReviews ?? false).values(),
+  ].flatMap((s) =>
+    s
+      ? [
+          `<li>${escapeHtml(s.text)} <a href="${escapeHtml(s.href)}" rel="noreferrer">Source</a></li>`,
+        ]
+      : [],
+  );
+  const reviews = suggestions.length
+    ? `<section aria-labelledby="notion-reviews"><h2 id="notion-reviews">Notion suggestions</h2><ul>${suggestions.join('')}</ul></section>`
+    : '';
   const contextContent = `${progress}<section aria-labelledby="strategy-frame"><h2 id="strategy-frame">Project context</h2><div class="strategy-grid"><div><h3>Goal</h3><p>${escapeHtml(frame.anchor)}</p></div><div><h3>Current state</h3><p>${escapeHtml(frame.baseline)}</p></div></div></section>${decisionSections === '' ? '' : `<section aria-labelledby="decision-summary"><h2 id="decision-summary">Priorities</h2><div class="decision-grid">${decisionSections}</div></section>`}${projectContextSections === '' ? '' : `<section id="evidence-risk" aria-labelledby="evidence-risk-heading"><h2 id="evidence-risk-heading">Measures and risks</h2><div class="evidence-grid">${projectContextSections}</div></section>`}`;
   const labels: Record<RoadmapView, string> = {
     context: 'Context',
@@ -896,7 +910,8 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
       const projection =
         view === 'context' || view === 'decisions' ? model.views.overview : model.views[view];
       let content: string;
-      if (view === 'context') content = contextContent + qualityContent + portfolioContent;
+      if (view === 'context')
+        content = reviews + contextContent + qualityContent + portfolioContent;
       else if (view === 'decisions') content = decisionLog;
       else if (view === 'dependency') content = relationshipList(roadmap);
       else if (view === 'history') content = evidenceList(roadmap);

@@ -70,6 +70,10 @@ it('does not partially save when a trusted transform fails', async () => {
 
 it('retains the warning above custom presentation after saves and rejects cross-origin refresh', async () => {
   const root = await setup();
+  await writeFile(
+    join(root, '.roadmap/config.json'),
+    JSON.stringify({ adapters: { enabled: ['notion'] } }),
+  );
   await mkdir(join(root, '.roadmap/sources'));
   await writeFile(
     join(root, '.roadmap/sources/notion-health.json'),
@@ -85,6 +89,7 @@ it('retains the warning above custom presentation after saves and rejects cross-
     { transformHtml },
   );
   const html = await readFile(join(root, '.roadmap/roadmap.html'), 'utf8');
+  expect(html).toContain('data-source-health="stale"');
   expect(html.indexOf('data-source-health="stale"')).toBeLessThan(html.indexOf('Custom calendar'));
   let calls = 0;
   const server = await startLocalServer({
@@ -150,6 +155,10 @@ it('wrapper rejects invalid commands and leaves no files on dry-run', async () =
 
 it('wrapper serves and saves with analytics, and refuses corrupt analytics before writing', async () => {
   const root = await setup();
+  await writeFile(
+    join(root, '.roadmap/config.json'),
+    JSON.stringify({ adapters: { enabled: ['notion'] } }),
+  );
   await mkdir(join(root, '.roadmap/sources'));
   const analyticsPath = join(root, '.roadmap/sources/content-analytics.json');
   await writeFile(analyticsPath, '{"posts":[]}');
