@@ -57,6 +57,7 @@
           },
           "uniqueItems": true
         },
+        "notionSource": { "$ref": "#/$defs/notionSource" },
         "notion": {
           "$ref": "#/$defs/notion"
         }
@@ -80,6 +81,28 @@
       },
       "additionalProperties": {
         "type": "object"
+      }
+    },
+    "notionId": { "type": "string", "pattern": "\\S", "maxLength": 200 },
+    "notionSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataSourceId", "titlePropertyId", "statusPropertyId", "statusMap", "links"],
+      "properties": {
+        "dataSourceId": { "type": "string", "format": "uuid", "pattern": "^[a-f0-9-]{36}$" },
+        "titlePropertyId": { "$ref": "#/$defs/notionId" },
+        "statusPropertyId": { "$ref": "#/$defs/notionId" },
+        "statusMap": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/notionId" },
+          "additionalProperties": { "enum": ["active", "blocked", "completed", "proposed"] }
+        },
+        "links": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[0-9a-f]{32}$" },
+          "additionalProperties": { "type": "string", "pattern": "\\S" }
+        }
       }
     },
     "notion": {

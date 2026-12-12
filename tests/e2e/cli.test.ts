@@ -3,7 +3,30 @@ import { join } from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-import { createPackedFixture, runCli } from './package-fixture.js';
+import { createPackedFixture, run, runCli } from './package-fixture.js';
+
+test('keeps local connection variables out of package children', async () => {
+  const names = ['RMP_NOTION_TOKEN', 'NOTION_TOKEN', 'NOTION_API_KEY', 'Notion_Api_Key'];
+  const prior = names.map((name) => process.env[name]);
+  try {
+    for (const name of names) process.env[name] = 'synthetic-only';
+    const result = await run(
+      process.execPath,
+      [
+        '-e',
+        'process.stdout.write(String(Object.keys(process.env).some(k => /^(RMP_NOTION_TOKEN|NOTION_TOKEN|NOTION_API_KEY)$/i.test(k))))',
+      ],
+      process.cwd(),
+    );
+    expect(result.stdout.trim()).toBe('false');
+  } finally {
+    names.forEach((name, i) => {
+      const value = prior[i];
+      if (value === undefined) Reflect.deleteProperty(process.env, name);
+      else process.env[name] = value;
+    });
+  }
+});
 
 test('packed CLI installs valid assets and is idempotent', async () => {
   const fixture = await createPackedFixture();

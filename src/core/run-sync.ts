@@ -157,6 +157,13 @@ async function readState(root: string) {
   const configText = (await read('.roadmap/config.json')) ?? '{}';
   const config = loadConfig(parseJson(configText, 'config'));
   if (!config.valid) throw new Error('Invalid config: schema validation failed');
+  const { enabled, notionSource } = config.config.adapters;
+  if (notionSource && enabled.includes('notion-source')) {
+    const itemIds = new Set(validated.value.items.map((item) => item.id));
+    if (Object.values(notionSource.links).some((target) => !itemIds.has(target))) {
+      throw new Error('Invalid config: Notion link targets an unknown roadmap item');
+    }
+  }
   const historyText = await read('.roadmap/history.jsonl');
   const journalText = await read('.roadmap/source-changes.jsonl');
   const snapshotText = await read('.roadmap/sources/notion-posts.json');

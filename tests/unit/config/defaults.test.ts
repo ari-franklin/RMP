@@ -61,3 +61,42 @@ it('ships four views with context first', async () => {
   expect(config.config?.views.order).toEqual(['context', 'outcome', 'release', 'decisions']);
   expect(config.config?.views.default).toBe('context');
 });
+
+describe('optional Notion source', () => {
+  const enabled = ['local', 'notion-source'];
+  const binding = {
+    dataSourceId: 'a1111111-1111-4111-8111-111111111111',
+    titlePropertyId: 'title',
+    statusPropertyId: 'status',
+    statusMap: { review: 'active', verified: 'completed' },
+    links: { '22222222222242228222222222222222': 'del-cli' },
+  };
+  const load = (notionSource: unknown, names = enabled) =>
+    loadConfig({ adapters: { enabled: names, notionSource } });
+
+  it('accepts explicit links and preserves disabled settings', () => {
+    expect(load(binding).config?.adapters).toEqual({ enabled, notionSource: binding });
+    expect(load(binding, ['local']).valid).toBe(true);
+    expect(loadConfig({}).config?.adapters).toEqual(defaultConfig.adapters);
+  });
+
+  it('requires settings and rejects conflicting activation', () => {
+    expect(loadConfig({ adapters: { enabled } }).valid).toBe(false);
+    expect(load(binding, [...enabled, 'notion']).valid).toBe(false);
+  });
+
+  it.each([
+    { token: 'synthetic' },
+    { dataSourceId: 'invalid' },
+    { dataSourceId: binding.dataSourceId.toUpperCase() },
+    { titlePropertyId: 'status' },
+    { statusPropertyId: ' ' },
+    { statusMap: { review: 'cancelled' } },
+    { statusMap: { '': 'active' } },
+    { links: {} },
+    { links: { invalid: 'del-cli' } },
+    { links: { ...binding.links, '33333333333343338333333333333333': 'del-cli' } },
+  ])('rejects invalid binding %j', (override) => {
+    expect(load({ ...binding, ...override }).valid).toBe(false);
+  });
+});

@@ -22,28 +22,59 @@ export class NotionClient {
   private readonly deadline: number;
   private lastStart = -Infinity;
   private bytes = 0;
-  private readonly config: NotionConfig;
+  private readonly config: Pick<
+    NotionConfig,
+    'dataSourceId' | 'requestTimeoutMs' | 'collectionTimeoutMs' | 'maxRetries'
+  >;
+  private readonly discovery: boolean;
   constructor(
-    config: NotionConfig,
+    config: NotionConfig | Pick<NotionConfig, 'dataSourceId'>,
     private readonly token: string,
     transport: Partial<NotionTransport> = {},
   ) {
-    const result = loadConfig({ adapters: { notion: config } });
-    if (!result.valid || !result.config.adapters.notion) throw new NotionFailure('schema');
+    this.discovery = !('titlePropertyId' in config);
+    if (this.discovery) {
+      const { dataSourceId } = config;
+      if (
+        Object.keys(config).length !== 1 ||
+        typeof dataSourceId !== 'string' ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(dataSourceId)
+      )
+        throw new NotionFailure('schema');
+      this.config = {
+        dataSourceId,
+        requestTimeoutMs: 10000,
+        collectionTimeoutMs: 60000,
+        maxRetries: 2,
+      };
+    } else {
+      const result = loadConfig({ adapters: { notion: config } });
+      if (!result.valid || !result.config.adapters.notion) throw new NotionFailure('schema');
+      this.config = result.config.adapters.notion;
+    }
     if (!token.trim() || /[\r\n]/.test(token)) throw new NotionFailure('auth');
-    this.config = result.config.adapters.notion;
     this.transport = {
       fetch: globalThis.fetch,
       now: Date.now,
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       ...transport,
     };
-    this.deadline = this.transport.now() + config.collectionTimeoutMs;
+    this.deadline = this.transport.now() + this.config.collectionTimeoutMs;
   }
-  schema(): Promise<unknown> {
-    return this.request('GET');
+  async schema(): Promise<unknown> {
+    const value = await this.request('GET');
+    if (
+      this.discovery &&
+      (typeof value !== 'object' ||
+        !value ||
+        !('id' in value) ||
+        value.id !== this.config.dataSourceId)
+    )
+      throw new NotionFailure('schema');
+    return value;
   }
-  query(cursor?: string): Promise<unknown> {
+  async query(cursor?: string): Promise<unknown> {
+    if (this.discovery) throw new NotionFailure('schema');
     return this.request(
       'POST',
       JSON.stringify({ page_size: 100, ...(cursor === undefined ? {} : { start_cursor: cursor }) }),

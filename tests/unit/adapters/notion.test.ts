@@ -21,6 +21,15 @@ const run = (
     transport: transport(responses),
     ...overrides,
   });
+it('rejects a credential in a composed title', async () => {
+  const p = page();
+  p.properties.RenamedTitle.title = [token.slice(0, 6), token.slice(6)].map((plain_text) => ({
+    plain_text,
+  }));
+  const result = await run([json(schema()), json(batch([p]))]);
+  expect(result.ok).toBe(false);
+  expect(JSON.stringify(result)).not.toContain(token);
+});
 it('collects sorted complete pages and stable immutable evidence, ignoring external URLs', async () => {
   const second = {
     ...page(),
