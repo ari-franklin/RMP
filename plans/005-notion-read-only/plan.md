@@ -160,21 +160,21 @@ Copy this table into the verification record for each candidate. Use one result 
 | [UAT-04](#uat-4) | Pass            | Blocked       | Pass            | Blocked       |       |
 | [UAT-05](#uat-5) | Pass            | Blocked       | Pass            | Blocked       |       |
 | [UAT-06](#uat-6) | Pass            | Blocked       | Pass            | Blocked       |       |
-| [UAT-07](#uat-7) | N/A             | N/A           | Blocked         | Blocked       |       |
-| [UAT-08](#uat-8) | N/A             | N/A           | Blocked         | Blocked       |       |
-| [UAT-09](#uat-9) | N/A             | N/A           | Blocked         | Blocked       |       |
+| [UAT-07](#uat-7) | N/A             | N/A           | Pass            | Blocked       |       |
+| [UAT-08](#uat-8) | N/A             | N/A           | Pass            | Blocked       |       |
+| [UAT-09](#uat-9) | N/A             | N/A           | Pass            | Blocked       |       |
 
 ## Work plan
 
-| Phase | Deliverable                           | Depends on | Parallel with       | Points | Status                     |
-| ----- | ------------------------------------- | ---------- | ------------------- | -----: | -------------------------- |
-| 1A    | Credential isolation                  | None       | 1B, 1C              |      3 | Complete                   |
-| 1B    | Dependency checks                     | None       | 1A, 1C              |      3 | Complete                   |
-| 1C    | Opt-in settings and source inspection | None       | 1A, 1B              |      5 | Complete                   |
-| 2A    | Generic collection and storage        | 1A, 1C     | 2B                  |      8 | Complete                   |
-| 2B    | Link and review rules                 | 1C         | 2A                  |      5 | Complete                   |
-| 3     | Transaction and presentation          | 2A, 2B     | 1B if still pending |      8 | Browser check blocked      |
-| 4     | Distribution and real comparison      | 1B, 3      | None                |      5 | Live and Codex checks open |
+| Phase | Deliverable                           | Depends on | Parallel with       | Points | Status                |
+| ----- | ------------------------------------- | ---------- | ------------------- | -----: | --------------------- |
+| 1A    | Credential isolation                  | None       | 1B, 1C              |      3 | Complete              |
+| 1B    | Dependency checks                     | None       | 1A, 1C              |      3 | Complete              |
+| 1C    | Opt-in settings and source inspection | None       | 1A, 1B              |      5 | Complete              |
+| 2A    | Generic collection and storage        | 1A, 1C     | 2B                  |      8 | Complete              |
+| 2B    | Link and review rules                 | 1C         | 2A                  |      5 | Complete              |
+| 3     | Transaction and presentation          | 2A, 2B     | 1B if still pending |      8 | Browser check blocked |
+| 4     | Distribution and real comparison      | 1B, 3      | None                |      5 | Browser checks open   |
 
 **37 points** across seven phases. Longest dependency path is 26 points. Estimates express relative complexity, not days.
 
@@ -1413,7 +1413,7 @@ RMP-Item: del-notion-content-sync
 - The previous package built from `0b8f3bc` lacked a source notice. The first candidate built from `7d5366c` rendered linked evidence but omitted the setup guide. The revised tarball includes the guide and README link. The installed schema inspection example returned the expected synthetic property and option IDs.
 - Desktop Chromium passed UAT-01 through UAT-06 on a fresh tarball installation. The package test also exercised a dry run, repeat sync, offline mode, source link construction, missing access, an interrupted read, a browser save and disconnection with synthetic data.
 - Local checks passed with 477 Vitest tests and 19 Playwright tests. Coverage reached 95.05% lines, 89.17% branches, 91.65% functions and 93.41% statements. Formatting, lint, type checking, build, package dry run, validation and audit passed.
-- Codex browser startup remains blocked by the symlinked workspace path. The real comparison and independent review for UAT-07 through UAT-09 have not run. No live accuracy or release decision is claimed.
+- Codex browser startup remains blocked by the symlinked workspace path. The [installed comparison](verification.md) matched the six-row reference. UAT-07 through UAT-09 passed on desktop. The source owner independently confirmed the count, linked rows, statuses and trial mappings.
 
 #### Definition of Done
 
@@ -1474,7 +1474,7 @@ Use an approximate 80/15/5 split for new unit, integration and browser scenarios
 
 ## Release decision
 
-**Live evidence is pending.** Choose a data source whose owner authorizes comparison. An editorial database is optional. Use a non-editorial synthetic fixture regardless of live source. Do not change the source to force a result.
+**Live comparison recorded.** See the [verification record](verification.md) for observed results and outstanding browser checks. Choose a data source whose owner authorizes comparison. An editorial database is optional. Use a non-editorial synthetic fixture regardless of live source. Do not change the source to force a result.
 
 1. Create a private disposable root with restricted permissions outside Git and cloud sync. Install the candidate tarball there. Initialize a fresh roadmap with synthetic local item titles. Keep all credentials outside the root. Use a read-only connection shared only with the chosen source. Stop on missing access, no authorized source or an ambiguous database selection.
 2. Independently inspect an unfiltered source view or a locally held export. Record the comparison window, accessible row count, linked page IDs, expected local targets, expected mapped states, unmapped cases and the expected suggestion set in private storage. Pair at least one matching and one differing linked row. If no real difference is available, mark that live behavior unverified. Never use the connector output as its own reference.
@@ -1483,7 +1483,7 @@ Use an approximate 80/15/5 split for new unit, integration and browser scenarios
 5. Repeat with stable source data. Freshness timestamps may advance. Item content, revision, evidence, recommendations and history must remain unchanged. If source rows changed during the window, recollect the reference and repeat. Separately simulate failed access by omitting the local credential in the disposable process. Run `npx rmp sync --offline` too. Verify distinct warnings, last successful timestamp and unchanged source cache.
 6. Disable the generic adapter. Confirm a local refresh works without the credential and no current connection banner is shown. Discard the disposable root and private reference according to the owner’s retention policy. Never copy raw source data, IDs, access URLs or private titles into RMP. Never rewrite accepted receipts.
 
-**Scorecard** for the future verification record. No test result is implied by this template.
+See the [verification record](verification.md) for results against this scorecard.
 
 | Evidence                                                                       | Release rule                                                                      |
 | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
@@ -1503,5 +1503,5 @@ Use an approximate 80/15/5 split for new unit, integration and browser scenarios
 
 - Product scope confirmed: optional read-only Notion, local credentials, usable last good view, visible freshness, ≥80% new-code coverage, regression checks and a real comparison with zero false changes.
 - Proposed defaults to review: one selected data source, explicit links, suggestion-only local behavior and the initial supported field types. These choices are reversible without changing Notion.
-- Open at execution: authorized source, representative rows, permission availability, CI permissions and who will independently review the comparison. Do not ask anyone for raw credentials.
+- The source owner authorized the isolated comparison and reviewed the sample. Codex browser acceptance remains open.
 - Start with 1A, 1B and 1C. Use `/superbuild plans/005-notion-read-only/plan.md` in this session or a new session after review. Do not treat a planning checkpoint as implementation evidence.
