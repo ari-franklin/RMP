@@ -64,15 +64,30 @@ export function sourceHealthMessage(health: SourceHealth): string {
 }
 export function renderSourceNotice(html: string, health: SourceHealth | undefined): string {
   if (!health) return html;
-  const text = sourceHealthMessage(health)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
-  return html.replace(
-    /(<body\b[^>]*>)/i,
-    `$1<aside role="status" data-source-health="${health.state}" style="padding:16px;background:#fff4cc;color:#302800;border-bottom:2px solid #9b7500">${text}</aside>`,
-  );
+  const synced = health.state === 'fresh';
+  const label = synced ? 'Notion data synced' : 'Notion data not synced';
+  const reason = {
+    fresh: '',
+    stale: 'Stale data',
+    offline: 'Offline, no refresh attempted',
+    uninitialized: '',
+  }[health.state];
+  const date = health.lastSuccessfulAt ? new Date(health.lastSuccessfulAt) : undefined;
+  const time =
+    date && Number.isFinite(date.getTime())
+      ? `<time datetime="${date.toISOString()}">${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })} · ${date.toISOString().slice(11, 16)} UTC</time>`
+      : undefined;
+  const details = [
+    reason,
+    time ? (synced ? time : 'Last synced ' + time) : 'No successful refresh yet',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const notice = `<aside role="status" data-source-health="${health.state}" style="display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;max-width:1280px;margin:0 auto;padding:12px 4vw 0;box-sizing:content-box;font-size:13px;line-height:1.5;color:var(--muted,#5a6875)">
+    <span style="display:inline-flex;align-items:center;gap:7px;font-weight:500;color:var(--text,#17212b)"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:${synced ? '#16a34a' : '#eab308'}"></span>${label}</span>
+    <span>${details}</span>
+  </aside>`;
+  return html.replace(/<body\b[^>]*>/i, (body) => body + notice);
 }
 
 export function sourceFiles(config: RmpConfig) {

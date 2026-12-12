@@ -147,8 +147,8 @@ describe('Notion sync orchestration', () => {
       '.roadmap/sources/notion-posts.json',
     ])
       expect(after[path]).toBe(before[path]);
-    expect(after['.roadmap/roadmap.html']).toContain('Notion data is stale');
-    expect(after['.roadmap/roadmap.html']).toContain('Last successful refresh');
+    expect(after['.roadmap/roadmap.html']).toContain('Stale data');
+    expect(after['.roadmap/roadmap.html']).toContain('Last synced');
     expect(JSON.stringify(result)).not.toContain(token);
     const cli = await executeCli(['sync'], {
       sync: () => Promise.resolve(result),
@@ -314,9 +314,7 @@ it('retains the stale notice on browser saves and does not replay a snapshot off
     roadmapRevision: first.roadmap.revision,
     deliveryWindows: ['Soon', 'Next', 'Later'],
   });
-  expect(await readFile(join(root, '.roadmap/roadmap.html'), 'utf8')).toContain(
-    'Notion data is stale',
-  );
+  expect(await readFile(join(root, '.roadmap/roadmap.html'), 'utf8')).toContain('Stale data');
   const result = await runSync({
     root,
     mode: 'sync',
@@ -473,7 +471,13 @@ describe('read-only Notion source', () => {
       const after = await files(root);
       for (const path of [html, 'ROADMAP.md']) {
         expect(after[path]).toContain(
-          mode === 'offline' ? 'no refresh was attempted' : 'Notion data is stale',
+          path === html
+            ? mode === 'offline'
+              ? 'Offline, no refresh attempted'
+              : 'Stale data'
+            : mode === 'offline'
+              ? 'no refresh was attempted'
+              : 'Notion data is stale',
         );
         expect(after[path]).toContain(first.sourceHealth?.lastSuccessfulAt);
         expect(after[path]).toContain('Notion suggests blocked');
@@ -511,9 +515,13 @@ describe('read-only Notion source', () => {
       const saved = await files(root);
       for (const path of [html, 'ROADMAP.md']) {
         expect(saved[path]).not.toContain('Notion suggests blocked');
-        expect(saved[path]).not.toContain('Notion data is current');
+        expect(saved[path]).not.toContain(
+          path === html ? 'Notion data synced' : 'Notion data is current',
+        );
         if (change !== 'disconnect')
-          expect(saved[path]).toContain('not completed a successful refresh');
+          expect(saved[path]).toContain(
+            path === html ? 'No successful refresh yet' : 'not completed a successful refresh',
+          );
       }
     },
   );
@@ -633,7 +641,7 @@ describe('read-only Notion source', () => {
       const rendered = await runSync({ root, mode: 'render' });
       expect(rendered.sourceHealth?.state).toBe(offline ? 'offline' : 'uninitialized');
       const saved = await files(root);
-      expect(saved[html]).toContain('Last successful refresh: never');
+      expect(saved[html]).toContain('No successful refresh yet');
       expect(saved[cache]).toBeUndefined();
     }
   });

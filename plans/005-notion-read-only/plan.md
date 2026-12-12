@@ -1168,8 +1168,8 @@ Scenario: A local save does not imply a successful refresh
 RMP-Item: del-notion-content-sync
 
 - Synthetic reads first reproduced an empty preview, absent freshness and failure to reject concurrent edits. The implementation now preserves the complete generation through failed reads, offline sync, browser saves and interrupted transactions. The same local completion with the provider enabled and disabled produced identical receipts and item statuses.
-- A clean worktree passed 477 Vitest tests and 14 Playwright tests. Changed code reached 98.78% lines, 97.09% branches, 100% functions and 98.90% statements. Formatting, lint, type checks, package build and dry run, roadmap validation, whitespace checks and audit passed.
-- Desktop Chrome passed UAT-01 through UAT-06. One blocked suggestion left Search beta active. The notice showed 10:00 UTC and the change showed 09:00 UTC. First failure, stale and offline notices were distinct. Moving Faster search from Near to Now persisted after save and reload with the stale notice intact.
+- A clean worktree passed 477 Vitest tests and 18 Playwright tests. Changed code reached 98.89% lines, 97.44% branches, 100% functions and 99% statements. Formatting, lint, type checks, package build and dry run, roadmap validation, whitespace checks and audit passed.
+- Desktop Chrome passed UAT-01 through UAT-06 with the compact sync indicator. Four Playwright checks covered the green and yellow indicators, labels and mobile layout. One blocked suggestion left Search beta active. The notice showed 10:00 UTC and the change showed 09:00 UTC. First failure, stale and offline notices were distinct. Moving Faster search from Near to Now persisted after save and reload with the stale notice intact.
 - Codex UAT-01 through UAT-06 remain blocked. The browser sandbox rejected a symlink in the workspace path before opening any page, including after the clean worktree was attached. Repeat the six scenarios in a Codex session rooted at the physical checkout path. The owner requested a draft PR with these checks left open.
 
 #### Definition of Done
