@@ -1,3 +1,4 @@
+import { notionSuggestion } from '../core/notion-review.js';
 import { selectFormat, type FormatSelection, type FormatSelectionInput } from '../formats/index.js';
 import { itemEvidenceIds } from '../quality/assess.js';
 import type {
@@ -324,4 +325,31 @@ export function releasePlan(model: RoadmapViewModel, roadmap: Roadmap) {
     return { release, outcomes: supports(ids), bets: related, checkpoints };
   });
   return { active, releases };
+}
+
+/** A disconnected or mismatched source keeps its history but has no current suggestions. */
+export function notionReviews(roadmap: Roadmap, enabled: boolean) {
+  const facts = new Map(
+    roadmap.evidence.filter((e) => e.source === 'notion-source').map((e) => [e.id, e]),
+  );
+  const titles = new Map(roadmap.items.map((i) => [i.id, i.title]));
+  const reviews = new Map<string, { text: string; href: string } | undefined>();
+  for (const rec of roadmap.recommendations) {
+    if (rec.status !== 'open' || rec.supportingEvidenceIds.length !== 1) continue;
+    const fact = facts.get(rec.supportingEvidenceIds[0] ?? '');
+    if (!fact || notionSuggestion(rec.itemId, rec.proposedStatus, fact).id !== rec.id) continue;
+    const title = titles.get(rec.itemId);
+    const valid =
+      enabled && title && /^https:\/\/www\.notion\.so\/[a-f0-9]{32}$/.test(fact.sourceRef);
+    reviews.set(
+      rec.id,
+      valid
+        ? {
+            text: `${title} — Notion suggests ${rec.proposedStatus} · Changed at ${fact.observedAt}`,
+            href: fact.sourceRef,
+          }
+        : undefined,
+    );
+  }
+  return reviews;
 }

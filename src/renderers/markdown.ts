@@ -5,6 +5,7 @@ import type { Roadmap, TransitionReceipt } from '../types/index.js';
 import {
   buildRoadmapViewModel,
   workSummary,
+  notionReviews,
   releasePlan,
   horizonLabels,
   directionalDecisions,
@@ -26,6 +27,7 @@ export function renderMarkdown(
   roadmap: Roadmap,
   portfolio?: PortfolioReport,
   history?: readonly TransitionReceipt[],
+  showNotionReviews = false,
 ): string {
   const model = buildRoadmapViewModel(roadmap);
   const decision = roadmap.extensions['rmp/decision'] ?? {};
@@ -40,6 +42,18 @@ export function renderMarkdown(
   const assumptions = Array.isArray(strategy?.assumptions)
     ? strategy.assumptions.filter((a): a is string => typeof a === 'string')
     : [];
+  const reviews = notionReviews(roadmap, showNotionReviews);
+  const recommendations = roadmap.recommendations
+    .filter((r) => r.status === 'open')
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .flatMap((entry) => {
+      const suggestion = reviews.get(entry.id);
+      if (suggestion) {
+        const text = suggestion.text.replace(/[\r\n]+/g, ' ').replace(/[\\[\]<>*_\x60]/g, '\\$&');
+        return ['- ' + text + ' [Source](' + suggestion.href + ')'];
+      }
+      return reviews.has(entry.id) ? [] : [`- ${entry.rationale} (${entry.confidence} confidence)`];
+    });
   const lines = [
     `# ${model.title}`,
     '',
@@ -123,12 +137,7 @@ export function renderMarkdown(
     ...(changes.length ? ['## Work history', '', ...changes.map((c) => '- ' + c), ''] : []),
     '## Recommendations',
     '',
-    ...(roadmap.recommendations.length === 0
-      ? ['No open recommendations.']
-      : roadmap.recommendations
-          .filter((entry) => entry.status === 'open')
-          .sort((a, b) => a.id.localeCompare(b.id))
-          .map((entry) => `- ${entry.rationale} (${entry.confidence} confidence)`)),
+    ...(recommendations.length ? recommendations : ['No open recommendations.']),
     '',
     '## Evidence',
     '',

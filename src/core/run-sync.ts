@@ -1,3 +1,5 @@
+import { readLinked } from '../adapters/notion-source.js';
+import { review } from './notion-review.js';
 import { resolveRepositoryPath } from '../utils/paths.js';
 import { createAdapters } from '../adapters/factory.js';
 import { withRepositoryOperation } from '../storage/operation-lock.js';
@@ -6,7 +8,9 @@ import type { NotionWorkflowPolicy } from '../content/notion-policy.js';
 import type { SourceChange } from '../history/source-changes.js';
 import type { NotionSnapshot, SourceHealth } from '../adapters/notion-types.js';
 import {
-  readSourceHealth,
+  sourceFiles,
+  readSourceState,
+  observationCache,
   failedSourceHealth,
   renderSourceNotice,
   sourceHealthMessage,
@@ -166,16 +170,14 @@ async function readState(root: string) {
   }
   const historyText = await read('.roadmap/history.jsonl');
   const journalText = await read('.roadmap/source-changes.jsonl');
-  const snapshotText = await read('.roadmap/sources/notion-posts.json');
-  const healthText = await read('.roadmap/sources/notion-health.json');
   return {
+    roadmapText,
     roadmap: validated.value,
     config: config.config,
     configText,
     historyText,
     journalText,
-    snapshotText,
-    health: readSourceHealth(healthText),
+    ...(await readSourceState(root, config.config)),
   };
 }
 
@@ -186,6 +188,12 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
     return readState(options.root);
   });
   const shouldCollect = options.mode !== 'render';
+  const paths = sourceFiles(initial.config);
+  const binding = paths.binding;
+  const linked =
+    shouldCollect && binding
+      ? await readLinked(binding, { ...options.notion, offline: options.offline ?? false })
+      : undefined;
   const policy = initial.roadmap.extensions['content/notion-workflow'] as unknown as
     NotionWorkflowPolicy | undefined;
   const defaults = createAdapters(initial.config, {
@@ -206,7 +214,7 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
     ? await new AdapterRegistry(adapters).collect({ repositoryRoot: options.root })
     : { evidence: [], diagnostics: [], cursors: {} };
   const evidence = collection.evidence.map(domainEvidence);
-  const source = 'sources' in collection ? collection.sources[0] : undefined;
+  const source = !binding && 'sources' in collection ? collection.sources[0] : undefined;
   return withRepositoryOperation(options.root, async () => {
     if (!readOnly) await new RepositoryTransaction(options.root).recover();
     const current = await readState(options.root);
@@ -214,6 +222,10 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
       current.configText !== initial.configText ||
       canonicalJson(current.roadmap.extensions['content/notion-workflow']) !==
         canonicalJson(policy) ||
+      (linked &&
+        (current.healthText !== initial.healthText ||
+          current.roadmapText !== initial.roadmapText ||
+          current.historyText !== initial.historyText)) ||
       current.snapshotText !== initial.snapshotText
     )
       throw new Error('Source configuration or snapshot changed during collection; retry');
@@ -248,7 +260,28 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
     let degraded = false;
     const diagnostics = collection.diagnostics.map((d) => d.message);
     let hasSnapshot = false;
-    if (current.snapshotText) {
+    if (linked && binding) {
+      if (linked.rows) {
+        sourceHealth = linked.health;
+        diagnostics.push(
+          JSON.stringify({
+            linked: linked.rows.length,
+            unlinked: linked.unlinked,
+            missing: Object.keys(binding.links).length - linked.rows.length,
+            unknown: linked.rows.filter((row) => !Object.hasOwn(binding.statusMap, row.option))
+              .length,
+          }),
+        );
+      } else {
+        degraded = linked.health.state !== 'offline';
+        sourceHealth = failedSourceHealth(
+          linked.health,
+          current.health,
+          Boolean(current.health?.lastSuccessfulAt),
+        );
+      }
+    }
+    if (!binding && current.snapshotText) {
       const cached = parseJson(current.snapshotText, 'source snapshot') as NotionSnapshot;
       hasSnapshot =
         cached.dataSourceId === current.config.adapters.notion?.dataSourceId &&
@@ -331,6 +364,15 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
             config: current.config,
             now,
           });
+    if (binding && linked?.rows) {
+      const before = reconciled.roadmap;
+      const updated = review(before, binding, linked.rows);
+      reconciled.roadmap = updated;
+      reconciled.recommendations.push(
+        ...updated.recommendations.slice(before.recommendations.length),
+      );
+      evidence.push(...updated.evidence.slice(before.evidence.length));
+    }
     const receipts = [...sourceReceipts, ...reconciled.receipts];
     const allReceipts = [...priorReceipts, ...receipts];
     const consistency = validateConsistency(reconciled.roadmap, allReceipts);
@@ -367,6 +409,17 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
           path: '.roadmap/sources/notion-posts.json',
           content: canonicalJson(acceptedSnapshot),
         });
+      if (linked && paths.fingerprint && sourceHealth) {
+        if (linked.rows)
+          writes.push({
+            path: paths.cache,
+            content: canonicalJson(observationCache(paths.fingerprint, linked.rows)),
+          });
+        writes.push({
+          path: paths.health,
+          content: canonicalJson({ ...sourceHealth, fingerprint: paths.fingerprint }),
+        });
+      }
       if (sourceHealth && source)
         writes.push({
           path: '.roadmap/sources/notion-health.json',
@@ -375,12 +428,13 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
     }
     if (options.mode === 'render' || options.mode === 'sync') {
       writes.push({ path: '.roadmap/assessment.json', content: canonicalJson(assessment) });
+      const showNotionReviews = Boolean(binding && sourceHealth?.lastSuccessfulAt);
       const format = options.format ?? 'all';
       if (format === 'all' || format === 'markdown')
         writes.push({
           path: 'ROADMAP.md',
           content:
-            renderMarkdown(reconciled.roadmap, portfolio, allReceipts) +
+            renderMarkdown(reconciled.roadmap, portfolio, allReceipts, showNotionReviews) +
             (sourceHealth ? `\n## Source freshness\n\n${sourceHealthMessage(sourceHealth)}\n` : ''),
         });
       if (format === 'all' || format === 'html')
@@ -391,6 +445,7 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
               options.renderHtml
                 ? options.renderHtml(reconciled.roadmap)
                 : defaultRenderHtml(reconciled.roadmap, {
+                    showNotionReviews,
                     views: current.config.views,
                     history: allReceipts,
                     stateScope: resolve(options.root),

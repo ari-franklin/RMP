@@ -55,9 +55,8 @@ script and maintenance instructions are backed up locally under
 
 ## Preparing a read-only source outside the calendar workflow
 
-The optional `notion-source` reader and review logic are available for testing.
-CLI sync and browser presentation are planned for Phase 3. Keep the existing
-`notion` calendar adapter separate.
+The optional `notion-source` adapter adds review suggestions to the local roadmap.
+Keep the existing `notion` calendar adapter separate. Enable only one at a time.
 
 1. Choose one data source and share it with a read-only connection. Supply
    `RMP_NOTION_TOKEN` through the local process environment. This reader ignores
@@ -75,3 +74,17 @@ Review uses complete reads only. A discrepancy can suggest a change to an open
 deliverable or milestone. It cannot change local status or generate a transition
 receipt. A failed or offline read supplies no rows for review. An empty successful
 read can retire obsolete suggestions without cancelling local work.
+
+Add the binding to `adapters.notionSource` and include `notion-source` in
+`adapters.enabled`. Preserve your other settings. See the
+[synthetic configuration](../plans/005-notion-read-only/plan.md#data-and-example).
+
+Run `npx rmp sync --dry-run --json` to inspect recommendations and counts for
+linked, unlinked, missing and unmapped rows in the diagnostics. Run `npx rmp sync`
+to save the complete result. Context and ROADMAP.md show the linked suggestion
+and change time. The source notice reports the last successful refresh separately.
+
+A failed online read returns exit code 1 and retains the last complete result for
+the same binding. Use `npx rmp sync --offline` to skip the request deliberately.
+Rendering and browser saves use local state only. Remove `notion-source` from the
+enabled list and sync to hide current suggestions while retaining history.

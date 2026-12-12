@@ -154,27 +154,27 @@ Copy this table into the verification record for each candidate. Use one result 
 
 | Check            | Phase 3 desktop | Phase 3 Codex | Phase 4 desktop | Phase 4 Codex | Notes |
 | ---------------- | --------------- | ------------- | --------------- | ------------- | ----- |
-| [UAT-01](#uat-1) | Pending         | Pending       | Pending         | Pending       |       |
-| [UAT-02](#uat-2) | Pending         | Pending       | Pending         | Pending       |       |
-| [UAT-03](#uat-3) | Pending         | Pending       | Pending         | Pending       |       |
-| [UAT-04](#uat-4) | Pending         | Pending       | Pending         | Pending       |       |
-| [UAT-05](#uat-5) | Pending         | Pending       | Pending         | Pending       |       |
-| [UAT-06](#uat-6) | Pending         | Pending       | Pending         | Pending       |       |
+| [UAT-01](#uat-1) | Pass            | Blocked       | Pending         | Pending       |       |
+| [UAT-02](#uat-2) | Pass            | Blocked       | Pending         | Pending       |       |
+| [UAT-03](#uat-3) | Pass            | Blocked       | Pending         | Pending       |       |
+| [UAT-04](#uat-4) | Pass            | Blocked       | Pending         | Pending       |       |
+| [UAT-05](#uat-5) | Pass            | Blocked       | Pending         | Pending       |       |
+| [UAT-06](#uat-6) | Pass            | Blocked       | Pending         | Pending       |       |
 | [UAT-07](#uat-7) | N/A             | N/A           | Pending         | Pending       |       |
 | [UAT-08](#uat-8) | N/A             | N/A           | Pending         | Pending       |       |
 | [UAT-09](#uat-9) | N/A             | N/A           | Pending         | Pending       |       |
 
 ## Work plan
 
-| Phase | Deliverable                           | Depends on | Parallel with       | Points | Status   |
-| ----- | ------------------------------------- | ---------- | ------------------- | -----: | -------- |
-| 1A    | Credential isolation                  | None       | 1B, 1C              |      3 | Complete |
-| 1B    | Dependency checks                     | None       | 1A, 1C              |      3 | Complete |
-| 1C    | Opt-in settings and source inspection | None       | 1A, 1B              |      5 | Complete |
-| 2A    | Generic collection and storage        | 1A, 1C     | 2B                  |      8 | Complete |
-| 2B    | Link and review rules                 | 1C         | 2A                  |      5 | Complete |
-| 3     | Transaction and presentation          | 2A, 2B     | 1B if still pending |      8 | Planned  |
-| 4     | Distribution and real comparison      | 1B, 3      | None                |      5 | Planned  |
+| Phase | Deliverable                           | Depends on | Parallel with       | Points | Status                |
+| ----- | ------------------------------------- | ---------- | ------------------- | -----: | --------------------- |
+| 1A    | Credential isolation                  | None       | 1B, 1C              |      3 | Complete              |
+| 1B    | Dependency checks                     | None       | 1A, 1C              |      3 | Complete              |
+| 1C    | Opt-in settings and source inspection | None       | 1A, 1B              |      5 | Complete              |
+| 2A    | Generic collection and storage        | 1A, 1C     | 2B                  |      8 | Complete              |
+| 2B    | Link and review rules                 | 1C         | 2A                  |      5 | Complete              |
+| 3     | Transaction and presentation          | 2A, 2B     | 1B if still pending |      8 | Browser check blocked |
+| 4     | Distribution and real comparison      | 1B, 3      | None                |      5 | Planned               |
 
 **37 points** across seven phases. Longest dependency path is 26 points. Estimates express relative complexity, not days.
 
@@ -1163,16 +1163,25 @@ Scenario: A local save does not imply a successful refresh
 
 **Notes and dependencies.** Requires the Phase 3 integration and prepared states above. See the [request and command contract](#request-and-command-contract) and [local roadmap guidance](../../README.md).
 
+#### Phase 3 verification — 12 December 2026
+
+RMP-Item: del-notion-content-sync
+
+- Synthetic reads first reproduced an empty preview, absent freshness and failure to reject concurrent edits. The implementation now preserves the complete generation through failed reads, offline sync, browser saves and interrupted transactions. The same local completion with the provider enabled and disabled produced identical receipts and item statuses.
+- A clean worktree passed 477 Vitest tests and 18 Playwright tests. Changed code reached 98.89% lines, 97.44% branches, 100% functions and 99% statements. Formatting, lint, type checks, package build and dry run, roadmap validation, whitespace checks and audit passed.
+- Desktop Chrome passed UAT-01 through UAT-06 with the compact sync indicator. Four Playwright checks covered the green and yellow indicators, labels and mobile layout. One blocked suggestion left Search beta active. The notice showed 10:00 UTC and the change showed 09:00 UTC. First failure, stale and offline notices were distinct. Moving Faster search from Near to Now persisted after save and reload with the stale notice intact.
+- Codex UAT-01 through UAT-06 remain blocked. The browser sandbox rejected a symlink in the workspace path before opening any page, including after the clean worktree was attached. Repeat the six scenarios in a Codex session rooted at the physical checkout path. The owner requested a draft PR with these checks left open.
+
 #### Definition of Done
 
 - [ ] Record both desktop browser results for UAT-01 through UAT-06. Resolve failures and keep blocked checks open.
-- [ ] Code passes linter.
-- [ ] Code passes formatter.
-- [ ] Code passes type checker.
-- [ ] All new tests pass.
-- [ ] All existing tests pass.
-- [ ] New code reaches at least 80% each for lines, branches, functions and statements. Record N/A for evidence-only work.
-- [ ] No new warnings introduced.
+- [x] Code passes linter.
+- [x] Code passes formatter.
+- [x] Code passes type checker.
+- [x] All new tests pass.
+- [x] All existing tests pass.
+- [x] New code reaches at least 80% each for lines, branches, functions and statements. Record N/A for evidence-only work.
+- [x] No new warnings introduced.
 
 **Step 5 — Stage only reviewed paths after the gates**
 

@@ -1,9 +1,5 @@
 import { withRepositoryOperation } from '../storage/operation-lock.js';
-import {
-  readSourceHealth,
-  renderSourceNotice,
-  sourceHealthMessage,
-} from '../core/source-health.js';
+import { readSourceState, renderSourceNotice, sourceHealthMessage } from '../core/source-health.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { readFile } from 'node:fs/promises';
@@ -194,13 +190,9 @@ export async function saveRoadmapChanges(
     const config = loadConfig(JSON.parse(configText) as unknown);
     if (!config.valid) throw new Error('Invalid repository configuration');
     const history = await new ReceiptHistory(root).read();
-    const health = readSourceHealth(
-      await readFile(join(root, '.roadmap/sources/notion-health.json'), 'utf8').catch(
-        (error: unknown) => {
-          if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-          throw error;
-        },
-      ),
+    const { health } = await readSourceState(root, config.config);
+    const showNotionReviews = Boolean(
+      config.config.adapters.enabled.includes('notion-source') && health?.lastSuccessfulAt,
     );
     const portfolio = await inspectPortfolio(root, validated.value, config.config);
     const guidance = await inspectGuidance(root);
@@ -220,6 +212,7 @@ export async function saveRoadmapChanges(
         content: renderSourceNotice(
           (options.transformHtml ?? ((html) => html))(
             renderHtml(validated.value, {
+              showNotionReviews,
               views: config.config.views,
               history,
               stateScope: resolve(root),
@@ -233,7 +226,7 @@ export async function saveRoadmapChanges(
       {
         path: 'ROADMAP.md',
         content:
-          renderMarkdown(validated.value, portfolio, history) +
+          renderMarkdown(validated.value, portfolio, history, showNotionReviews) +
           (health ? `\n## Source freshness\n\n${sourceHealthMessage(health)}\n` : ''),
       },
     ]);

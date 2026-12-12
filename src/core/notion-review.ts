@@ -2,7 +2,7 @@ import type { Evidence, NotionSourceBinding, Roadmap, RoadmapStatus } from '../t
 import { contentId } from '../utils/ids.js';
 import { createRecommendation } from './create-recommendation.js';
 
-function suggestion(itemId: string, proposedStatus: RoadmapStatus, fact: Evidence) {
+export function notionSuggestion(itemId: string, proposedStatus: RoadmapStatus, fact: Evidence) {
   return createRecommendation({
     itemId,
     proposedStatus,
@@ -70,7 +70,7 @@ export function review(
       ['completed', 'cancelled'].includes(item.status)
     )
       continue;
-    const rec = suggestion(item.id, proposed, fact);
+    const rec = notionSuggestion(item.id, proposed, fact);
     wanted.add(rec.id);
     if (!known.has(rec.id)) {
       next.recommendations.push(rec);
@@ -84,7 +84,7 @@ export function review(
       continue;
     const fact = owned.get(rec.supportingEvidenceIds[0] ?? '');
     // Independent recommendations can cite the same fact. Only retire ones we created.
-    if (fact && suggestion(rec.itemId, rec.proposedStatus, fact).id === rec.id) {
+    if (fact && notionSuggestion(rec.itemId, rec.proposedStatus, fact).id === rec.id) {
       rec.status = 'superseded';
       changed = true;
     }
