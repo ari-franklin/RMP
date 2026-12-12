@@ -228,6 +228,10 @@ The HTML overview and Markdown group deliverables by status, falling back to mil
 
 The outcome roadmap labels the stored horizons `now`, `next`, and `later` as **Now**, **Near**, and **Next**. The release plan groups active deliverables by the outcomes they support. It follows release prerequisites and milestone links to show which bets contribute to each release. A date belongs on the timeline only when a committed release has an exact date with evidence. Forecasts stay separate.
 
+## Optional Notion evidence
+
+Use [Optional Notion evidence](docs/notion-provider.md) to connect one read-only data source, preview linked status suggestions, work offline or disconnect. Repositories without a connection need no credentials. An installed copy of the guide is available at `node_modules/roadmap-maintenance-protocol/docs/notion-provider.md`.
+
 ## Configure the HTML roadmap
 
 Set `views` in `.roadmap/config.json` and run `npx rmp sync`. New installs start with Context overview, Outcome roadmap, Release plan, and Decision and assumption log. For example, an editorial repo can put delivery first and give each tab a familiar name.

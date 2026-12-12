@@ -1,10 +1,102 @@
-# Notion content workflow
+# Optional Notion evidence
+
+Connect one data source to compare Notion rows with existing roadmap items.
+RMP reads the schema and queries rows. It never edits Notion. A linked difference
+can suggest a change to an active, proposed or blocked deliverable or milestone.
+Only a local decision can act on that suggestion. Ordinary local evidence still
+follows your repository's authority rules.
+
+## Choose the source
+
+Give a read-only connection access to the selected database. Confirm the intended
+data source with its owner, especially when the database has several sources.
+Keep the token in a local secret store and supply it to the process as
+`RMP_NOTION_TOKEN`. The generic reader ignores calendar fallback credentials.
+Keep tokens out of chat, command arguments, configuration and CI.
+
+For inspection, set `RMP_NOTION_SOURCE_ID` locally to the data source's lowercase,
+hyphenated UUID. From a project with `roadmap-maintenance-protocol` installed,
+run this command in a private terminal. It checks the source identity and prints
+property names, IDs, types and available option IDs and names. Keep the output local.
+
+```sh
+node --input-type=module <<'JS'
+import {NotionClient} from 'roadmap-maintenance-protocol';
+const {RMP_NOTION_TOKEN:token,RMP_NOTION_SOURCE_ID:dataSourceId}=process.env;
+if(!token||!dataSourceId) throw Error('Set local connection variables first');
+const s=await new NotionClient({dataSourceId},token).schema();
+if(s.id.toLowerCase()!==dataSourceId.toLowerCase()) throw Error('Source mismatch');
+for(const p of Object.values(s.properties)) {
+  if(['title','status','select'].includes(p.type))
+    console.log(JSON.stringify([p.name,p.id,p.type,p[p.type]?.options?.map(o=>[o.id,o.name])]));
+}
+JS
+```
+
+## Link rows explicitly
+
+Merge the following synthetic example into `.roadmap/config.json`. Preserve
+other settings and enabled adapters. The existing `notion` calendar adapter
+and `notion-source` cannot be enabled together.
+
+```json
+{
+  "adapters": {
+    "enabled": ["local", "git", "notion-source"],
+    "notionSource": {
+      "dataSourceId": "11111111-1111-4111-8111-111111111111",
+      "titlePropertyId": "title",
+      "statusPropertyId": "status",
+      "statusMap": { "review": "active", "verified": "completed" },
+      "links": { "22222222222242228222222222222222": "del-cli" }
+    }
+  }
+}
+```
+
+- Replace the sample IDs. Choose the title property and one status or select
+  property by their stable IDs. Every accessible row needs a valid selection.
+  A null or malformed status anywhere, even on an unlinked row, fails the read.
+- In `statusMap`, use option IDs as keys. Map to `proposed`, `active`,
+  `blocked` or `completed`. An unmapped valid option produces no suggestion.
+- In `links`, use lowercase page IDs without hyphens as keys and existing
+  roadmap item IDs as values. Each target can appear once. Only linked pages
+  outside the archive and trash supply observations.
+
+## Preview and refresh
+
+1. Run `npx rmp sync --dry-run --json` locally. Check the linked, unlinked,
+   missing and unknown counts in the diagnostics. Compare each suggestion with
+   its intended local item. A preview writes no files.
+2. Run `npx rmp sync` to save the result. In Context overview, compare the
+   proposed status with the local item and follow **Source** to check the row.
+   The date beside the green dot is the last successful refresh. **Changed at**
+   is when the source row was edited. ROADMAP.md also lists suggestions.
+3. Keep source links and identifiers private. Check repository visibility before
+   sharing generated files. The cache contains linked page IDs, option IDs and
+   edit times. It omits source titles and unlinked row content.
+
+## Work offline or disconnect
+
+A failed online refresh exits with code 1. A yellow dot describes the problem.
+If the same binding has a complete saved read, its suggestions and last success
+time remain visible. Otherwise the notice says there has been no successful
+refresh. An empty complete read can retire old suggestions without cancelling work.
+
+Use `npx rmp sync --offline` to skip credentials and requests intentionally.
+Rendering and browser saves use local state only. To disconnect, remove
+`notion-source` from `adapters.enabled` and run `npx rmp sync`. This hides the
+notice and current suggestions while preserving local work and historical
+records. After disconnecting, you may remove only the two generic cache files,
+`.roadmap/sources/notion-source.json` and `.roadmap/sources/notion-source-health.json`.
+
+## Existing Notion calendar workflow
 
 The Notion adapter reads one explicitly configured data source. It never writes to
 Notion or publication files. The live Blogging migration and acceptance pilot are
 still pending N6; do not claim that local implementation proves live freshness.
 
-## Local entry point
+### Local entry point
 
 Blogging uses `node .roadmap/sync.mjs <command>` with the neighboring RMP checkout
 built (`npm run build` in RMP). No pull inside Blogging is needed. Updating another
@@ -34,7 +126,7 @@ Repository JSON cannot select scripts or execute shell commands. Source health i
 inserted after the transform so it remains above the calendar even after saves.
 If the transform fails, the transaction does not replace the existing roadmap.
 
-## Source setup and failures
+### Source setup and failures
 
 Bind the source, properties, and status options by ID through the N1 migration
 preview before enabling live cutover. Preserve Now selection, aliases, curation,
@@ -52,39 +144,3 @@ Blogging's old ingestion scripts remain for rollback until the N6 pilot succeeds
 Do not combine them with the new transaction pipeline. The original presentation
 script and maintenance instructions are backed up locally under
 `.roadmap/legacy-n5/`. NS adds the ongoing dependency/security controls before N6.
-
-## Preparing a read-only source outside the calendar workflow
-
-The optional `notion-source` adapter adds review suggestions to the local roadmap.
-Keep the existing `notion` calendar adapter separate. Enable only one at a time.
-
-1. Choose one data source and share it with a read-only connection. Supply
-   `RMP_NOTION_TOKEN` through the local process environment. This reader ignores
-   the calendar adapter's fallback credentials.
-2. Select a title property and a status or select property by stable ID. Check
-   **every row**, including unlinked rows. A null or malformed status anywhere
-   fails the whole read. Correct the source data before retrying. A valid option
-   without a local mapping can be observed but cannot suggest a status.
-3. Map option IDs to local statuses and link page IDs to existing item IDs
-   explicitly. Only linked, non-archived pages outside the trash contribute
-   observations. Each observation contains the page ID, option ID and edit time.
-   Titles and unlinked page contents are omitted.
-
-Review uses complete reads only. A discrepancy can suggest a change to an open
-deliverable or milestone. It cannot change local status or generate a transition
-receipt. A failed or offline read supplies no rows for review. An empty successful
-read can retire obsolete suggestions without cancelling local work.
-
-Add the binding to `adapters.notionSource` and include `notion-source` in
-`adapters.enabled`. Preserve your other settings. See the
-[synthetic configuration](../plans/005-notion-read-only/plan.md#data-and-example).
-
-Run `npx rmp sync --dry-run --json` to inspect recommendations and counts for
-linked, unlinked, missing and unmapped rows in the diagnostics. Run `npx rmp sync`
-to save the complete result. Context and ROADMAP.md show the linked suggestion
-and change time. The source notice reports the last successful refresh separately.
-
-A failed online read returns exit code 1 and retains the last complete result for
-the same binding. Use `npx rmp sync --offline` to skip the request deliberately.
-Rendering and browser saves use local state only. Remove `notion-source` from the
-enabled list and sync to hide current suggestions while retaining history.
