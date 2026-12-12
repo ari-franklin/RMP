@@ -52,3 +52,26 @@ Blogging's old ingestion scripts remain for rollback until the N6 pilot succeeds
 Do not combine them with the new transaction pipeline. The original presentation
 script and maintenance instructions are backed up locally under
 `.roadmap/legacy-n5/`. NS adds the ongoing dependency/security controls before N6.
+
+## Preparing a read-only source outside the calendar workflow
+
+The optional `notion-source` reader and review logic are available for testing.
+CLI sync and browser presentation are planned for Phase 3. Keep the existing
+`notion` calendar adapter separate.
+
+1. Choose one data source and share it with a read-only connection. Supply
+   `RMP_NOTION_TOKEN` through the local process environment. This reader ignores
+   the calendar adapter's fallback credentials.
+2. Select a title property and a status or select property by stable ID. Check
+   **every row**, including unlinked rows. A null or malformed status anywhere
+   fails the whole read. Correct the source data before retrying. A valid option
+   without a local mapping can be observed but cannot suggest a status.
+3. Map option IDs to local statuses and link page IDs to existing item IDs
+   explicitly. Only linked, non-archived pages outside the trash contribute
+   observations. Each observation contains the page ID, option ID and edit time.
+   Titles and unlinked page contents are omitted.
+
+Review uses complete reads only. A discrepancy can suggest a change to an open
+deliverable or milestone. It cannot change local status or generate a transition
+receipt. A failed or offline read supplies no rows for review. An empty successful
+read can retire obsolete suggestions without cancelling local work.

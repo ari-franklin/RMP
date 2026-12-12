@@ -171,8 +171,8 @@ Copy this table into the verification record for each candidate. Use one result 
 | 1A    | Credential isolation                  | None       | 1B, 1C              |      3 | Complete |
 | 1B    | Dependency checks                     | None       | 1A, 1C              |      3 | Complete |
 | 1C    | Opt-in settings and source inspection | None       | 1A, 1B              |      5 | Complete |
-| 2A    | Generic collection and storage        | 1A, 1C     | 2B                  |      8 | Planned  |
-| 2B    | Link and review rules                 | 1C         | 2A                  |      5 | Planned  |
+| 2A    | Generic collection and storage        | 1A, 1C     | 2B                  |      8 | Complete |
+| 2B    | Link and review rules                 | 1C         | 2A                  |      5 | Complete |
 | 3     | Transaction and presentation          | 2A, 2B     | 1B if still pending |      8 | Planned  |
 | 4     | Distribution and real comparison      | 1B, 3      | None                |      5 | Planned  |
 
@@ -539,9 +539,18 @@ DO NOT COMMIT - User will handle git operations
 
 - [x] **CHECKPOINT: Run `/compact focus on: Phase 1C complete, binding and discovery contract ready, split collection and review work`**
 
+### Phase 2 verification — 12 December 2026
+
+RMP-Item: del-notion-content-sync
+
+- 2A initially returned an unlinked row and retried a 529 response too early. The final reader kept only linked, active observations and honored the server delay within the existing budget. All four coverage metrics for the reader reached 100%. Tests exercised every branch on the changed client and property validation lines. [Setup notes](../../docs/notion-provider.md#preparing-a-read-only-source-outside-the-calendar-workflow) describe the whole-read failure for null or malformed statuses.
+- 2B initially returned no suggestion for a discrepancy. The final projection kept one suggestion through a serialized reload and option rename, preserved local decisions and handled genuine reversals. Branch coverage reached 97.14% with 100% lines, statements and functions.
+- The clean combined candidate based on merged PR #1 passed 460 Vitest tests and 14 Playwright tests. Coverage reached 94.71% lines, 88.59% branches, 90.83% functions and 93.05% statements. Formatting, lint, type checking, build, package dry run, whitespace, roadmap validation and audit passed. Both modules shipped in the dry run. All provider responses were synthetic.
+- Phase 3 owns sync, durable storage and presentation. Only complete reads may enter review. A failed or offline read must leave prior evidence and suggestions intact.
+
 ### Phase 2A — Read only linked observations • 8 points
 
-**Task — Project the provider response into a minimal generic snapshot.** Reuse the bounded reader with the existing core title and status types internally. Add no publication fields or editorial prerequisites. Map failures before returning to the sync coordinator. Include strict tests for malformed and unexpectedly long fields, wrong parents and null status data. A null or malformed status in this version fails the entire refresh safely. Document this limitation during setup.
+- [x] **Task — Project the provider response into a minimal generic snapshot.** Reuse the bounded reader with the existing core title and status types internally. Add no publication fields or editorial prerequisites. Map failures before returning to the sync coordinator. Include strict tests for malformed and unexpectedly long fields, wrong parents and null status data. A null or malformed status in this version fails the entire refresh safely. Document this limitation during setup.
 
 **Step 1 — Write `tests/unit/adapters/notion-source.test.ts` (CREATE)**
 
@@ -644,13 +653,13 @@ it('respects the overload delay', async () => {
 
 #### Definition of Done
 
-- [ ] Code passes linter.
-- [ ] Code passes formatter.
-- [ ] Code passes type checker.
-- [ ] All new tests pass.
-- [ ] All existing tests pass.
-- [ ] New code reaches at least 80% each for lines, branches, functions and statements. Record N/A for evidence-only work.
-- [ ] No new warnings introduced.
+- [x] Code passes linter.
+- [x] Code passes formatter.
+- [x] Code passes type checker.
+- [x] All new tests pass.
+- [x] All existing tests pass.
+- [x] New code reaches at least 80% each for lines, branches, functions and statements. Record N/A for evidence-only work.
+- [x] No new warnings introduced.
 
 **Step 5 — Stage only reviewed paths after the gates**
 
@@ -665,11 +674,11 @@ Files changed: src/adapters/notion-source.ts src/adapters/notion-client.ts tests
 DO NOT COMMIT - User will handle git operations
 ```
 
-- [ ] **CHECKPOINT: Run `/compact focus on: Phase 2A complete, bounded observation reader ready, connect after the local reconciliation step`**
+- [x] **CHECKPOINT: Run `/compact focus on: Phase 2A complete, bounded observation reader ready, connect after the local reconciliation step`**
 
 ### Phase 2B — Keep people in control of changes • 5 points
 
-**Task — Turn a fresh discrepancy into one reviewable suggestion.** Proposed v1 default. Evidence is a fact about the linked row. The interpretation is a recommendation. Use the recommendation constructor directly. Routing deterministic observations through automatic authority could accidentally mark delivery complete.
+- [x] **Task — Turn a fresh discrepancy into one reviewable suggestion.** Proposed v1 default. Evidence is a fact about the linked row. The interpretation is a recommendation. Use the recommendation constructor directly. Routing deterministic observations through automatic authority could accidentally mark delivery complete.
 
 **Step 1 — Create `tests/unit/core/notion-review.test.ts`**
 
@@ -783,13 +792,13 @@ A missing row in a complete snapshot can retire an obsolete open suggestion. It 
 
 #### Definition of Done
 
-- [ ] Code passes linter.
-- [ ] Code passes formatter.
-- [ ] Code passes type checker.
-- [ ] All new tests pass.
-- [ ] All existing tests pass.
-- [ ] New code reaches at least 80% each for lines, branches, functions and statements. Record N/A for evidence-only work.
-- [ ] No new warnings introduced.
+- [x] Code passes linter.
+- [x] Code passes formatter.
+- [x] Code passes type checker.
+- [x] All new tests pass.
+- [x] All existing tests pass.
+- [x] New code reaches at least 80% each for lines, branches, functions and statements. Record N/A for evidence-only work.
+- [x] No new warnings introduced.
 
 **Step 5 — Stage only reviewed paths after the gates**
 
@@ -804,7 +813,7 @@ Files changed: src/core/notion-review.ts tests/unit/core/notion-review.test.ts
 DO NOT COMMIT - User will handle git operations
 ```
 
-- [ ] **CHECKPOINT: Run `/compact focus on: Phase 2B complete, review projection verified, integrate with source health and atomic writes`**
+- [x] **CHECKPOINT: Run `/compact focus on: Phase 2B complete, review projection verified, integrate with source health and atomic writes`**
 
 ### Phase 3 — Refresh, save and show the result • 8 points
 
