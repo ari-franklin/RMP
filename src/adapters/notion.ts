@@ -63,7 +63,7 @@ function property(
   types: string[],
 ): Record<string, unknown> {
   const prop = props.get(key);
-  if (!prop || !types.includes(String(prop.type))) throw new NotionFailure('schema');
+  if (!prop || !types.includes(string(prop.type))) throw new NotionFailure('schema');
   return prop;
 }
 const metadata = [

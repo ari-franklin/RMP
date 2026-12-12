@@ -153,7 +153,7 @@ export class NotionClient {
         if (status !== 429 && !retryable.has(status)) throw new NotionFailure('schema');
         if (attempt >= this.config.maxRetries) throw new NotionFailure('limit');
         let delay = 1000 * 2 ** attempt;
-        if (status === 429) {
+        if (status === 429 || (status === 529 && result.response.headers.has('Retry-After'))) {
           const header = result.response.headers.get('Retry-After');
           if (header === null || !/^\d+(\.\d+)?$/.test(header)) throw new NotionFailure('limit');
           delay = Number(header) * 1000;

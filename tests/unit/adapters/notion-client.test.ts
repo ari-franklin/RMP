@@ -173,3 +173,14 @@ it('rejects schema discovery for a different source', async () => {
   const client = new NotionClient({ dataSourceId: config.dataSourceId }, token, t);
   await expect(client.schema()).rejects.toMatchObject({ code: 'schema' });
 });
+
+it('honors Retry-After on overload without exceeding the collection budget', async () => {
+  const overload = (delay: string) =>
+    new Response('', { status: 529, headers: { 'Retry-After': delay } });
+  const t = transport([overload('3'), json({ ok: true }), overload('60')]);
+  const client = new NotionClient(config, token, t);
+  await client.schema();
+  expect(t.sleep).toHaveBeenCalledWith(3000);
+  await expect(client.query()).rejects.toMatchObject({ code: 'limit' });
+  expect(t.fetch).toHaveBeenCalledTimes(3);
+});
