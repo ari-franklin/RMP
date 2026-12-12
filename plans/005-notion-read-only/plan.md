@@ -169,7 +169,7 @@ Copy this table into the verification record for each candidate. Use one result 
 | Phase | Deliverable                           | Depends on | Parallel with       | Points | Status   |
 | ----- | ------------------------------------- | ---------- | ------------------- | -----: | -------- |
 | 1A    | Credential isolation                  | None       | 1B, 1C              |      3 | Complete |
-| 1B    | Dependency checks                     | None       | 1A, 1C              |      3 | Planned  |
+| 1B    | Dependency checks                     | None       | 1A, 1C              |      3 | Complete |
 | 1C    | Opt-in settings and source inspection | None       | 1A, 1B              |      5 | Complete |
 | 2A    | Generic collection and storage        | 1A, 1C     | 2B                  |      8 | Planned  |
 | 2B    | Link and review rules                 | 1C         | 2A                  |      5 | Planned  |
@@ -295,7 +295,7 @@ DO NOT COMMIT - User will handle git operations
 
 ### Phase 1B — Dependency checks • 3 points
 
-**Task — Carry forward the security checks from NS.** Modify `.github/workflows/ci.yml:14–22`. Create the three files below. Execution requires repository access for confirming hosted check results. No Notion credentials in CI.
+- [x] **Task — Carry forward the security checks from NS.** Modify `.github/workflows/ci.yml:14–22`. Create the three files below. Execution requires repository access for confirming hosted check results. No Notion credentials in CI.
 
 **Step 1 — Write the failing check.** The acceptance check is a real audit job on a candidate PR. First inspect the existing checks with `gh pr checks --json name,state`. Locally run `npm audit --audit-level=high` and record the exit code, finding counts and reachability separately. No install scripts or automatic fixes.
 
@@ -369,15 +369,22 @@ The maintainer reviews dependency alerts and proposed updates weekly. Triage cri
 
 **Step 4 — Verify GREEN.** Run `actionlint .github/workflows/ci.yml .github/workflows/security.yml` and the local audit. Confirm a successful hosted audit, the expected permissions, dependency jobs and availability of alerts and branch protections in the actual repository. Record checks unavailable rather than marking them passed. No automated merging. Follow the shared gates. Publishing a branch or changing remote settings is outside planning scope.
 
+#### Verification on 12 December 2026
+
+- Draft PR #1 at `bf00210` had 12 passing checks and no dependency audit. The local registry was reachable. The initial and final local audits both exited 0 with zero findings. There were no findings to assess for code reachability.
+- Verified checkout v6.1.0 and setup-node v6.5.0 against upstream commit IDs. Both workflows passed actionlint 1.7.12. The [hosted audit](https://github.com/ari-franklin/RMP/actions/runs/49018910232) at `65089ac` found zero vulnerabilities. Its token had read access to contents and metadata. Checkout did not persist credentials.
+- All 19 checks passed, including the [PR matrix](https://github.com/ari-franklin/RMP/actions/runs/49018910146) and [push matrix](https://github.com/ari-franklin/RMP/actions/runs/49018906694) across three operating systems and Node 20, 22 and 24. A clean local candidate passed 426 Vitest tests, 14 Playwright tests, formatting, lint, type checking, build, package inspection, validation and whitespace checks. New runtime coverage is N/A for workflow and policy files. Existing coverage remained above 88% on all four metrics.
+- Weekly npm and GitHub Actions update proposals are configured. Scheduled executions and manual dispatch remain unverified. GitHub reported disabled Dependabot alerts and no protection or active rules on main. No repository settings changed. Review the proposed response timelines in SECURITY.md before merging.
+
 #### Definition of Done
 
-- [ ] Code passes linter.
-- [ ] Code passes formatter.
-- [ ] Code passes type checker.
-- [ ] All new tests pass.
-- [ ] All existing tests pass.
-- [ ] New code reaches at least 80% each for lines, branches, functions and statements. Record N/A for evidence-only work.
-- [ ] No new warnings introduced.
+- [x] Code passes linter.
+- [x] Code passes formatter.
+- [x] Code passes type checker.
+- [x] All new tests pass.
+- [x] All existing tests pass.
+- [x] New runtime coverage is N/A for this workflow and policy change.
+- [x] No new warnings introduced.
 
 **Step 5 — Stage only reviewed paths after the gates**
 
@@ -392,7 +399,7 @@ Files changed: .github/workflows/ci.yml .github/workflows/security.yml .github/d
 DO NOT COMMIT - User will handle git operations
 ```
 
-- [ ] **CHECKPOINT: Run `/compact focus on: Phase 1B complete, dependency checks and outstanding hosted evidence, verify before live use`**
+- [x] **CHECKPOINT: Run `/compact focus on: Phase 1B complete, dependency checks and outstanding hosted evidence, verify before live use`**
 
 ### Phase 1C — Configure and inspect a source • 5 points
 
