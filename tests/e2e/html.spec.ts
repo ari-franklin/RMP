@@ -200,3 +200,89 @@ test('undated roadmap edits save without introducing planning windows', async ({
     'Help more repositories stay current',
   );
 });
+
+test('uses the configured default after a saved tab disappears', async ({ page }) => {
+  let custom = false;
+  await page.route('http://views.test/**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: renderHtml(
+        state,
+        custom
+          ? {
+              views: {
+                order: ['decisions', 'release'],
+                default: 'release',
+                labels: { decisions: 'Choices' },
+              },
+            }
+          : {},
+      ),
+    }),
+  );
+  await page.goto('http://views.test/');
+  await page.getByRole('tab', { name: 'Outcomes' }).click();
+  custom = true;
+  await page.reload();
+  await expect(page.getByRole('tab')).toHaveText(['Choices', 'Releases']);
+  await expect(page.getByRole('tab', { name: 'Releases' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await page.getByRole('tab', { name: 'Releases' }).press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Choices' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+});
+
+test('follows a release through a checkpoint and bet to its outcome on mobile', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const roadmap: Roadmap = {
+    ...state,
+    items: [
+      ...state.items,
+      {
+        id: 'mil-check',
+        title: 'Cross-browser check',
+        kind: 'milestone',
+        horizon: 'next',
+        confidence: 'medium',
+        commitment: 'planned',
+        status: 'active',
+        extensions: {},
+      },
+      {
+        id: 'rel-demo',
+        title: 'First public release',
+        kind: 'release',
+        horizon: 'next',
+        confidence: 'medium',
+        commitment: 'planned',
+        status: 'proposed',
+        extensions: {},
+      },
+    ],
+    relationships: [
+      ...state.relationships,
+      { from: 'rel-demo', to: 'mil-check', type: 'dependsOn' },
+      { from: 'mil-check', to: 'del-html', type: 'delivers' },
+    ],
+  };
+  await page.setContent(
+    renderHtml(roadmap, {
+      views: { default: 'release', order: ['context', 'outcome', 'release', 'decisions'] },
+    }),
+  );
+  const row = page.locator('.timeline-row');
+  await expect(row).toContainText('Standalone HTML');
+  await expect(row).toContainText('Cross-browser check');
+  await expect(row).not.toContainText('No confirmed date');
+  expect(await page.evaluate<number>('document.documentElement.scrollWidth')).toBeLessThanOrEqual(
+    390,
+  );
+  await page.getByRole('combobox', { name: 'Filter by status' }).selectOption('proposed');
+  await row.getByRole('button', { name: 'Increase adoption' }).click();
+  await expect(page.locator('[data-item-id="out-adoption"]')).toBeFocused();
+  await expect(page.locator('.lane h3')).toHaveText(['Now 1', 'Near 0', 'Next 0']);
+});

@@ -3,9 +3,20 @@ import { createHash } from 'node:crypto';
 import { assessRoadmap } from '../quality/assess.js';
 import type { PortfolioReport } from '../portfolio/inspect.js';
 import type { RoadmapFormat } from '../formats/index.js';
-import type { Roadmap, RoadmapItem } from '../types/index.js';
+import type {
+  Roadmap,
+  RoadmapItem,
+  RoadmapView,
+  RmpConfig,
+  TransitionReceipt,
+} from '../types/index.js';
 import {
   buildRoadmapViewModel,
+  workSummary,
+  measureLabel,
+  releasePlan,
+  horizonLabels,
+  directionalDecisions,
   outcomeDetails,
   childRoadmapLink,
   type ProjectedItem,
@@ -22,7 +33,9 @@ export interface HtmlRenderOptions {
   horizon?: string;
   decision?: string;
   format?: RoadmapFormat;
-  defaultView?: 'outcome' | 'delivery' | 'release' | 'dependency' | 'evidence' | 'context';
+  defaultView?: RoadmapView;
+  history?: readonly TransitionReceipt[];
+  views?: RmpConfig['views'];
 }
 
 interface StrategyFrame {
@@ -34,18 +47,6 @@ interface StrategyFrame {
   nextActions: string[];
   deferrals: string[];
 }
-
-const patternDescriptions: Readonly<Record<RoadmapFormat, string>> = {
-  'outcome-lanes': 'Outcomes pair desired movement with measures and supporting work.',
-  'now-next-later': 'Work is grouped by horizon without implying unsupported dates.',
-  'strategy-choice': 'Options remain comparable across evidence, risk, and reversibility.',
-  milestones: 'Observable markers show progress without manufacturing schedule precision.',
-  'opportunity-tree': 'Outcomes, opportunities, and candidate solutions retain their lineage.',
-  'portfolio-bets': 'Bets remain visible across horizon, confidence, and learning value.',
-  'quarterly-lanes': 'Planning windows coordinate work while preserving farther-out uncertainty.',
-  dashboard: 'A compact summary highlights status, confidence, risk, and next decisions.',
-  'gantt-release': 'Evidence-backed dates show release sequence; forecasts remain markers.',
-};
 
 function escapeHtml(value: string): string {
   return value
@@ -164,6 +165,11 @@ function overviewCard(
   </article>`;
 }
 
+function outcomeSummary(item: ProjectedItem, roadmap: Roadmap): string {
+  const details = outcomeDetails(item, roadmap);
+  return details.length ? `<details><summary>Details</summary>${list(details, '')}</details>` : '';
+}
+
 function nowNextLater(
   items: ProjectedItem[],
   namespace: string,
@@ -175,8 +181,8 @@ function nowNextLater(
     .map((horizon) => {
       const laneItems = items.filter((item) => item.horizon === horizon);
       return `<section class="lane" data-drop-horizon="${horizon}" aria-labelledby="lane-${namespace}-${horizon}">
-        <h3 id="lane-${namespace}-${horizon}">${horizon.charAt(0).toUpperCase()}${horizon.slice(1)} <span class="lane-count">${String(laneItems.length)}</span></h3>
-        ${laneItems.map((item) => overviewCard(item, stage, editable).replace('</footer>', `</footer>${roadmap === undefined ? '' : list(outcomeDetails(item, roadmap), '')}`)).join('') || '<p class="muted">No items in this horizon.</p>'}
+        <h3 id="lane-${namespace}-${horizon}">${horizonLabels[horizon]} <span class="lane-count">${String(laneItems.length)}</span></h3>
+        ${laneItems.map((item) => overviewCard(item, stage, editable).replace('</footer>', `</footer>${roadmap === undefined ? '' : outcomeSummary(item, roadmap)}`)).join('') || '<p class="muted">No items in this horizon.</p>'}
       </section>`;
     })
     .join('')}</div>`;
@@ -190,8 +196,7 @@ function deliveryPlan(projection: RoadmapProjection, roadmap: Roadmap): string {
       : [];
   const deliveryWindows = configuredWindows;
   if (configuredWindows.length !== 3) {
-    if (projection.items.length === 0)
-      return '<p>No delivery work is defined. Add outputs that support an outcome before planning execution.</p>';
+    if (projection.items.length === 0) return '<p>No delivery work yet.</p>';
     const evidenced = (item: ProjectedItem): boolean =>
       item.schedule?.precision !== undefined &&
       item.schedule.precision !== 'none' &&
@@ -205,12 +210,12 @@ function deliveryPlan(projection: RoadmapProjection, roadmap: Roadmap): string {
               (entry) =>
                 roadmap.items.find((candidate) => candidate.id === entry.to)?.title ?? entry.to,
             );
-          return `<article class="roadmap-card" data-item data-status="${item.status}" data-horizon="${item.horizon}"><h4>${escapeHtml(item.title)}</h4><p>${escapeHtml(item.status)} · horizon ${escapeHtml(item.horizon)} · ${escapeHtml(item.confidence)} confidence</p><p>Supports: ${support.length === 0 ? 'Outcome link not recorded' : support.map(escapeHtml).join(' · ')}</p><p>${evidenced(item) ? escapeHtml(item.scheduleLabel ?? 'Schedule evidence recorded; date unavailable') : 'Date not evidenced'}</p></article>`;
+          return `<article class="roadmap-card" data-item data-status="${item.status}" data-horizon="${item.horizon}"><h4>${escapeHtml(item.title)}</h4><p>${escapeHtml(item.status)} · ${horizonLabels[item.horizon]} · ${escapeHtml(item.confidence)} confidence</p><p>Supports: ${support.length === 0 ? 'Outcome link not recorded' : support.map(escapeHtml).join(' · ')}</p><p>${evidenced(item) ? escapeHtml(item.scheduleLabel ?? 'Schedule evidence recorded; date unavailable') : 'No confirmed date'}</p></article>`;
         })
         .join('');
     if (projection.items.some(evidenced))
-      return `<div data-delivery-schedule><p>Evidence-backed delivery dates and forecasts; undated work stays explicit.</p>${rows(projection.items)}</div>`;
-    return `<div class="delivery-status-flow"><p>Delivery grouped by recorded status. Horizons indicate sequence; no planning dates are inferred.</p>${(
+      return `<div data-delivery-schedule>${rows(projection.items)}</div>`;
+    return `<div class="delivery-status-flow">${(
       ['active', 'blocked', 'proposed', 'completed', 'cancelled'] as const
     )
       .map((status) => {
@@ -264,8 +269,7 @@ function deliveryPlan(projection: RoadmapProjection, roadmap: Roadmap): string {
     unassigned.length === 0
       ? ''
       : `<section class="delivery-plan-group"><h3>Other outputs <span>${String(unassigned.length)}</span></h3>${unassigned.map((item) => row(item, true)).join('')}</section>`;
-  if (!groups && !remaining)
-    return '<p>No delivery work is defined. Add outputs that support an outcome before planning execution.</p>';
+  if (!groups && !remaining) return '<p>No delivery work yet.</p>';
   return `<div class="pattern-delivery-plan"><div class="delivery-plan-axis"><span>Output</span><span contenteditable="true" role="textbox" aria-label="Edit first delivery window" data-delivery-window="0">${escapeHtml(deliveryWindows[0] ?? '')}</span><span contenteditable="true" role="textbox" aria-label="Edit second delivery window" data-delivery-window="1">${escapeHtml(deliveryWindows[1] ?? '')}</span><span contenteditable="true" role="textbox" aria-label="Edit third delivery window" data-delivery-window="2">${escapeHtml(deliveryWindows[2] ?? '')}</span></div>${groups}${remaining}</div>`;
 }
 
@@ -319,33 +323,60 @@ function dashboard(items: ProjectedItem[]): string {
   return `<div class="pattern-dashboard"><dl class="metrics"><div><dt>Items</dt><dd>${String(items.length)}</dd></div><div><dt>Active</dt><dd>${String(active)}</dd></div><div><dt>Blocked</dt><dd>${String(blocked)}</dd></div></dl><div class="dashboard-rows">${items.map(itemCard).join('')}</div></div>`;
 }
 
-function gantt(items: ProjectedItem[]): string {
-  const dated = items
-    .filter((item) => item.schedule?.date !== undefined)
-    .sort((left, right) => (right.schedule?.date ?? '').localeCompare(left.schedule?.date ?? ''));
-  const undated = items.filter((item) => item.schedule?.date === undefined);
-
+function gantt(plan: ReturnType<typeof releasePlan>): string {
+  const outcomeNames = (items: ProjectedItem[]) =>
+    items
+      .map((o) => `<span data-outcome-ref="${escapeHtml(o.id)}">${escapeHtml(o.title)}</span>`)
+      .join(' · ') || '<span class="muted">No linked outcome</span>';
+  const summary = (items: ProjectedItem[]) =>
+    items
+      .map((i) => `<div class="release-detail">${escapeHtml(i.title)} · ${i.status}</div>`)
+      .join('');
+  const groups = new Map<string, string[]>();
+  for (const { bet, outcomes, checkpoints } of plan.active) {
+    const name = outcomeNames(outcomes);
+    const rows = groups.get(name) ?? [];
+    rows.push(
+      `<article data-item data-status="${bet.status}" data-horizon="${bet.horizon}"><strong>${escapeHtml(bet.title)}</strong>${summary(checkpoints)}</article>`,
+    );
+    groups.set(name, rows);
+  }
+  const active = groups.size
+    ? `<section class="active-bets"><h2>In progress</h2>${[...groups].map(([name, rows]) => `<section><h3>${name}</h3><div>${rows.join('')}</div></section>`).join('')}</section>`
+    : '';
+  const dated = plan.releases
+    .filter(
+      ({ release }) =>
+        release.schedule?.date &&
+        release.schedule.precision === 'exact' &&
+        release.commitment === 'committed' &&
+        release.schedule.evidenceIds.length > 0,
+    )
+    .sort((a, b) => (a.release.schedule?.date ?? '').localeCompare(b.release.schedule?.date ?? ''));
+  const undated = plan.releases.filter((row) => !dated.includes(row));
+  const detail = ({ release, outcomes, bets, checkpoints }: (typeof plan.releases)[number]) =>
+    `<div><strong>${escapeHtml(release.title)}</strong> · ${release.status}<div class="release-outcome">${outcomeNames(outcomes)}</div>${summary([...bets, ...checkpoints])}</div>`;
   const entries = dated
-    .map((item) => {
-      const date = item.schedule?.date ?? '';
-      return `<div class="timeline-row timeline-event" data-item data-status="${item.status}" data-horizon="${item.horizon}"><time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time><span class="timeline-dot" aria-hidden="true"></span><strong>${escapeHtml(item.title)}</strong></div>`;
+    .map((row) => {
+      const item = row.release;
+      const date = escapeHtml(item.schedule?.date ?? '');
+      return `<div class="timeline-row timeline-event" data-item data-status="${item.status}" data-horizon="${item.horizon}"><time datetime="${date}">${date}</time><span class="timeline-dot" aria-hidden="true"></span>${detail(row)}</div>`;
     })
     .join('');
   const markers = undated
-    .map(
-      (item) =>
-        `<div class="timeline-row timeline-undated" data-item data-status="${item.status}" data-horizon="${item.horizon}"><strong>${escapeHtml(item.title)}</strong><span class="timeline-marker">${escapeHtml(item.scheduleLabel ?? 'Date not evidenced')}</span></div>`,
-    )
+    .map((row) => {
+      const item = row.release;
+      return `<div class="timeline-row timeline-undated" data-item data-status="${item.status}" data-horizon="${item.horizon}">${detail(row)}${item.scheduleLabel ? `<span class="timeline-marker">${escapeHtml(item.scheduleLabel)}</span>` : ''}</div>`;
+    })
     .join('');
-  if (!entries && !markers) {
-    return '<div class="pattern-gantt-release timeline"><p>No releases are defined. Add a release when readiness or shipped capability needs tracking; dates require evidence.</p></div>';
-  }
-  return `<div class="pattern-gantt-release release-timeline">${entries ? `<section class="release-dated"><h3>Published <span>${String(dated.length)}</span></h3><div class="timeline">${entries}</div></section>` : ''}${markers ? `<section class="release-undated"><h3>Upcoming / date open <span>${String(undated.length)}</span></h3><div class="timeline">${markers}</div></section>` : ''}</div>`;
+  if (!entries && !markers) return active || '<p>No active bets or releases.</p>';
+  return `${active}<div class="pattern-gantt-release release-timeline">${entries ? `<section class="release-dated"><h3>Release dates <span>${String(dated.length)}</span></h3><div class="timeline">${entries}</div></section>` : ''}${markers ? `<section class="release-undated"><h3>Without a confirmed date <span>${String(undated.length)}</span></h3><div class="timeline">${markers}</div></section>` : ''}</div>`;
 }
 
 function pattern(
   format: RoadmapFormat,
   projection: RoadmapProjection,
+  plan: ReturnType<typeof releasePlan>,
   namespace = 'roadmap',
 ): string {
   const content = (() => {
@@ -367,10 +398,10 @@ function pattern(
       case 'dashboard':
         return dashboard(projection.items);
       case 'gantt-release':
-        return gantt(projection.items);
+        return gantt(plan);
     }
   })();
-  return `<div class="pattern pattern-${format}" data-pattern="${format}"><p class="pattern-note">${escapeHtml(patternDescriptions[format])}</p>${content}</div>`;
+  return `<div class="pattern pattern-${format}" data-pattern="${format}">${content}</div>`;
 }
 
 function relationshipList(roadmap: Roadmap): string {
@@ -403,6 +434,16 @@ function styles(): string {
 
 function releaseTimelineStyles(): string {
   return `
+[data-outcome-ref] button{font:inherit;color:var(--blue);background:none;border:0;padding:0;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.board-card:focus{outline:2px solid var(--blue)}
+.active-bets>section:not(:has(article:not([hidden]))),.active-bets:not(:has(article:not([hidden]))),.release-timeline>section:not(:has(.timeline-row:not([hidden]))){display:none}
+.release-timeline .timeline-undated:not(:has(.timeline-marker)){grid-template-columns:1fr}
+.active-bets{max-width:1080px;margin-bottom:28px}
+.active-bets>section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px;padding:16px 0;border-top:1px solid var(--line)}
+.active-bets article+article{margin-top:12px}
+.active-bets h3,.release-outcome{color:var(--blue);font-weight:550;font-size:.9rem}
+.release-detail{font-size:.86rem;color:var(--muted);margin-top:4px}
+@media(max-width:760px){.active-bets>section{grid-template-columns:1fr;gap:4px}}
 .release-timeline{display:grid;gap:30px;max-width:1080px}.release-dated>h3,.release-undated>h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;padding:0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}.release-dated>h3 span,.release-undated>h3 span{display:grid;place-items:center;min-width:24px;height:24px;border-radius:999px;background:rgba(18,24,22,.065)}.release-timeline .timeline{gap:0;padding:8px;border-radius:20px}.release-timeline .timeline-event{position:relative;grid-template-columns:108px 20px minmax(0,1fr);gap:12px;min-height:58px;padding:12px 14px;background:transparent;box-shadow:none}.timeline-event time{color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}.timeline-event strong{font-size:.9rem}.timeline-event::after{content:"";position:absolute;left:131px;top:35px;bottom:-23px;width:2px;background:var(--line)}.timeline-event:last-child::after{display:none}.timeline-dot{position:relative;z-index:1;width:11px;height:11px;border-radius:999px;background:var(--green);box-shadow:0 0 0 5px var(--soft-green)}.release-timeline .timeline-undated{grid-template-columns:minmax(180px,1fr) minmax(190px,.55fr)}
 @media(max-width:760px){.release-timeline .timeline-event{grid-template-columns:88px 16px minmax(0,1fr);gap:9px;padding:11px 8px}.timeline-event::after{left:103px}.timeline-event strong{font-size:.84rem}.release-timeline .timeline-undated{grid-template-columns:1fr}.release-timeline{gap:24px}}
 `;
@@ -416,17 +457,62 @@ function deliveryPlanStyles(): string {
 `;
 }
 
-function premiumStyles(): string {
+function repositoryStyles(): string {
   return `
-:root{--bg:#f3f5f4;--surface:#fcfdfc;--text:#121816;--muted:#66706c;--line:rgba(18,24,22,.11);--green:#08775c;--amber:#9d6600;--blue:#315fba;--red:#a23d49;--soft-green:#e9f5ef;--soft-amber:#fff5df;--soft-blue:#edf3ff;--soft-red:#fbeef0;--shadow:0 24px 70px rgba(24,38,32,.07),0 3px 12px rgba(24,38,32,.045);--curve:cubic-bezier(.32,.72,0,1)}
-html{background:#e9edeb}body{min-height:100dvh;background:var(--bg);font-family:"Geist","Avenir Next","SF Pro Display",sans-serif;font-variant-numeric:tabular-nums}body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:4;opacity:.025;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E")}main{padding:clamp(18px,3vw,48px)}.wrap{max-width:1520px;margin:auto}header{display:grid;grid-template-columns:minmax(150px,.7fr) minmax(360px,1.6fr) minmax(240px,1fr);align-items:end;gap:28px;padding:18px 4px 30px;border:0;box-shadow:inset 0 -1px rgba(18,24,22,.12)}header h1{max-width:760px;margin:0;font-size:clamp(2.1rem,4vw,4.6rem);font-weight:650;line-height:.96;letter-spacing:0}header>.muted{margin:0;font-size:.72rem;font-weight:650;text-transform:uppercase;letter-spacing:.12em}.metadata{max-width:400px;justify-self:end;font-size:.82rem;line-height:1.6}
-#roadmap-views{margin-top:30px}#roadmap-heading{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}.toolbar{gap:8px;margin:14px 0 24px}.toolbar label{gap:6px;font-size:.66rem;letter-spacing:.08em;text-transform:uppercase}.toolbar button,.toolbar select{min-height:40px;border:0;border-radius:999px;background:rgba(252,253,252,.86);padding:7px 14px;color:var(--text);box-shadow:inset 0 0 0 1px rgba(18,24,22,.09),0 7px 20px rgba(24,38,32,.045);transition:transform 520ms var(--curve),box-shadow 520ms var(--curve),background-color 520ms var(--curve)}.toolbar button:hover,.toolbar select:hover{transform:translateY(-2px);background:#fff;box-shadow:inset 0 0 0 1px rgba(18,24,22,.08),0 12px 28px rgba(24,38,32,.08)}.toolbar button:active{transform:scale(.98)}.tabs{width:max-content;max-width:100%;gap:4px;border:0;border-radius:999px;background:rgba(18,24,22,.055);padding:5px;box-shadow:inset 0 1px 2px rgba(18,24,22,.045)}.tabs button{border:0!important;border-radius:999px;padding:9px 15px;color:var(--muted);font-size:.82rem;transition:transform 520ms var(--curve),color 520ms var(--curve),background-color 520ms var(--curve),box-shadow 520ms var(--curve)}.tabs button:hover{color:var(--text);transform:translateY(-1px)}.tabs button[aria-selected="true"]{color:var(--text);background:var(--surface);box-shadow:0 7px 18px rgba(24,38,32,.08),inset 0 0 0 1px rgba(255,255,255,.7)}.tabpanel{padding:28px 0 8px}.pattern-note{max-width:680px;margin:0 0 24px;font-size:.92rem}
-.horizon-grid{grid-template-columns:repeat(12,minmax(0,1fr));align-items:start;gap:18px}.horizon-grid>.lane{grid-column:span 4;min-width:0;padding:7px;border-radius:22px;background:rgba(18,24,22,.045);box-shadow:inset 0 0 0 1px rgba(18,24,22,.035)}.lane>h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 7px;padding:12px 13px 9px;font-size:.76rem;font-weight:750;text-transform:uppercase;letter-spacing:.12em}.lane-count{display:grid;place-items:center;width:24px;height:24px;border-radius:999px;background:rgba(18,24,22,.065);font-size:.7rem}.lane>.muted{padding:22px 14px 28px;margin:0}.board-card,.roadmap-card{position:relative;border:0!important;border-radius:16px;background:var(--surface);padding:16px;margin:0 0 7px;box-shadow:inset 0 0 0 1px rgba(18,24,22,.075),inset 0 1px rgba(255,255,255,.9),0 9px 24px rgba(24,38,32,.06);transition:transform 650ms var(--curve),box-shadow 650ms var(--curve)}.board-card::before,.roadmap-card::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;border-radius:16px 0 0 16px;background:var(--amber)}.board-card:hover,.roadmap-card:hover{transform:translateY(-4px);box-shadow:inset 0 0 0 1px rgba(18,24,22,.07),inset 0 1px rgba(255,255,255,.95),0 18px 42px rgba(24,38,32,.11)}.board-card.commitment-committed,.roadmap-card.commitment-committed{background:var(--soft-green)}.board-card.commitment-committed::before,.roadmap-card.commitment-committed::before{background:var(--green)}.board-card.commitment-exploratory,.roadmap-card.commitment-exploratory{background:var(--soft-blue)}.board-card.commitment-exploratory::before,.roadmap-card.commitment-exploratory::before{background:var(--blue)}.board-card.status-blocked,.roadmap-card.status-blocked{outline:0;background:var(--soft-red)}.board-card.status-blocked::before,.roadmap-card.status-blocked::before{background:var(--red)}.board-card h4{margin:14px 0 7px;font-size:1rem;line-height:1.25}.board-card p{font-size:.82rem;line-height:1.55}.board-card-top{align-items:flex-start}.commitment-label{letter-spacing:.1em}.status-label,.badge{border:0;border-radius:999px;background:rgba(252,253,252,.64);padding:4px 9px;box-shadow:inset 0 0 0 1px rgba(18,24,22,.12);font-size:.64rem}.board-card footer{padding-top:5px}.board-card code,.item-id,code{font-family:"Geist Mono","SFMono-Regular",monospace}
-.strategy-grid,.decision-grid,.evidence-grid{gap:18px}.strategy-grid>div,.decision-grid>section,.evidence-grid>section{border:0;border-radius:20px;background:rgba(252,253,252,.72);padding:24px;box-shadow:inset 0 0 0 1px rgba(18,24,22,.065),var(--shadow)}section[aria-labelledby="strategy-frame"],section[aria-labelledby="decision-summary"],#evidence-risk{margin-top:52px;border:0;padding-top:0}section[aria-labelledby="strategy-frame"]>h2,section[aria-labelledby="decision-summary"]>h2,#evidence-risk-heading{margin:0 0 20px;font-size:clamp(1.45rem,2.4vw,2.35rem);font-weight:650}.strategy-grid h3,.decision-grid h3,.evidence-grid h3{margin-top:0;font-size:.72rem;text-transform:uppercase;letter-spacing:.11em;color:var(--muted)}.rendering-notes{margin:18px 0 12px;padding:0 4px}.rendering-notes summary{width:max-content;cursor:pointer;color:var(--muted);transition:transform 500ms var(--curve),color 500ms var(--curve)}.rendering-notes summary:hover{color:var(--text);transform:translateX(3px)}.legend{gap:7px}.legend span{border:0;border-radius:999px;background:rgba(252,253,252,.74);padding:7px 11px;box-shadow:inset 0 0 0 1px rgba(18,24,22,.075);font-size:.75rem}.evidence-entry{border:0;border-radius:14px;background:rgba(252,253,252,.75);padding:14px 16px;box-shadow:inset 0 0 0 1px rgba(18,24,22,.07)}
+:root{--bg:#fff;--surface:#fff;--text:#1f2937;--muted:#536477;--line:#d9e1e9;--blue:#145eb6;--shadow:inset 0 0 0 1px var(--line);--curve:cubic-bezier(.32,.72,0,1)}
+body{font-family:"Geist",system-ui,sans-serif;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
+main{padding:0 4vw 48px}
+.wrap{max-width:1280px}
+.wrap>header{display:flex;align-items:center;justify-content:start;gap:12px;padding:24px 0 12px;border:0}
+.wrap>header h1{order:-1;font-size:1.45rem;letter-spacing:-.025em}
+.wrap>header .muted{font:12px ui-monospace,monospace;padding:3px 7px;background:#eff3f7;border-radius:5px;margin:0}
+.metadata{margin-left:auto;font-size:.84rem}
+#roadmap-views{margin:0}
+.tabs{gap:16px;scroll-padding:8px}
+.tabs button{cursor:pointer;padding:13px 4px 11px;color:var(--muted);font-size:14px;font-weight:500}
+.tabs button:hover{color:var(--blue)}
+.tabs button[aria-selected=true]{color:var(--text);font-weight:650;border-color:var(--blue)}
+.toolbar{align-items:center;margin:16px 0;gap:10px;font-size:14px}
+.toolbar label{display:flex;align-items:center;font-weight:500;font-size:13px;gap:8px}
+.toolbar select,.toolbar button,.outcome-actions button{border:0;border-radius:6px;background:#f6f8fa;box-shadow:var(--shadow);cursor:pointer;padding:6px 12px}
+#undo-change{margin-left:auto}
+.tabpanel{padding:0}
+#view-context,#view-decisions{max-width:1060px}
+#view-context>section{margin:20px 0 0;padding:0;border:0}
+.tabpanel h2,#view-decisions h3{font-size:1.2rem;margin:22px 0 12px;letter-spacing:-.015em}
+.progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+@media(max-width:960px){.progress{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:580px){.progress{grid-template-columns:1fr}}
+.progress>div{min-width:0}
+.progress h3{display:flex;gap:8px;align-items:center}
+.progress ul{padding:0;list-style:none;font-size:.9rem}
+.progress li{padding:8px 0;margin:0;box-shadow:inset 0 1px var(--line)}
+.progress summary{font-size:.85rem}
+.strategy-grid,.decision-grid,.evidence-grid{gap:20px}
+.strategy-grid>div,.decision-grid>section,.evidence-grid>section{padding:0 16px 0 0;border:0;min-width:0}
+.strategy-grid{background:#f6f8fa;padding:20px;border-radius:8px;box-shadow:var(--shadow)}
+.tabpanel h3{font-size:.98rem;margin:0 0 6px}
+.tabpanel ul{padding-left:20px;margin:6px 0}
+.tabpanel li{margin:6px 0}
+.tabpanel p{margin:6px 0}
+#view-decisions article,.checks{padding:14px 0;border-top:1px solid var(--line)}
+#view-decisions h4{margin:4px 0;font-size:1rem}
+#view-decisions .muted{font-size:.84rem;text-transform:capitalize}
+.checks{margin-top:22px}
+summary{cursor:pointer;color:var(--blue);font-weight:550}
+.horizon-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:16px}
+.horizon-grid>.lane{min-width:0;border:0;padding:10px;background:#f3f6f9;border-radius:9px;box-shadow:var(--shadow)}
+.lane>h3{display:flex;align-items:center;gap:8px;padding:4px 4px 8px}
+.lane-count{background:#e2e8ef;border-radius:20px;padding:1px 7px;font-size:.78rem}
+.board-card,.roadmap-card{border:0!important;border-radius:7px;padding:16px;background:white;box-shadow:var(--shadow);margin:0 0 8px}
+.board-card h4,.roadmap-card h4{margin:2px 0 8px;font-size:1rem;line-height:1.35}
+.board-card p,.board-card details,.roadmap-card p{font-size:.88rem}
+.board-card footer{flex-wrap:wrap;margin:8px 0;font-size:.78rem}
+.board-card code{white-space:normal}
+.board-card.status-blocked,.roadmap-card.status-blocked{box-shadow:inset 3px 0 var(--red),var(--shadow)}
 .metrics{gap:14px}.metrics div{border:0;border-radius:18px;padding:20px;background:var(--surface);box-shadow:inset 0 0 0 1px rgba(18,24,22,.07),var(--shadow)}.metrics dd{font-size:2.25rem}.portfolio-grid,.quarter-grid{gap:18px}.portfolio-grid>.roadmap-card:nth-child(1){grid-column:span 2}.pattern-delivery-flow{display:grid;gap:16px;max-width:980px}.delivery-group{margin:0;padding:7px;border-radius:22px;background:rgba(18,24,22,.045);box-shadow:inset 0 0 0 1px rgba(18,24,22,.035)}.delivery-group>h3{padding:12px 13px 9px;margin:0;font-weight:750;letter-spacing:.12em}.delivery-stack{gap:7px}.delivery-stack .roadmap-card{margin:0}.table-wrap{overflow:auto;border-radius:20px;padding:6px;background:rgba(18,24,22,.045);box-shadow:inset 0 0 0 1px rgba(18,24,22,.04)}table{border:0;border-radius:15px;overflow:hidden;background:var(--surface)}th,td{border:0;padding:15px 18px;box-shadow:inset 0 -1px rgba(18,24,22,.07)}.marker-path{border:0;padding:4px 0 4px 38px;counter-reset:markers}.marker-path>li{position:relative;list-style:none}.marker-path>li::before{counter-increment:markers;content:counter(markers);position:absolute;left:-38px;top:10px;display:grid;place-items:center;width:25px;height:25px;border-radius:999px;background:var(--text);color:#fff;font-size:.68rem}.timeline{gap:7px;padding:7px;border-radius:22px;background:rgba(18,24,22,.045);box-shadow:inset 0 0 0 1px rgba(18,24,22,.035)}.timeline-row{grid-template-columns:minmax(170px,.8fr) 2.2fr;gap:14px;padding:12px;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px rgba(18,24,22,.065)}.timeline-bar,.timeline-marker{border:0;border-radius:999px;padding:10px 16px;background:var(--soft-green);box-shadow:inset 0 0 0 1px rgba(8,119,92,.17)}.timeline-marker{background:var(--soft-amber);box-shadow:inset 0 0 0 1px rgba(157,102,0,.18)}
-.reveal{opacity:0;transform:translateY(20px)}.reveal.is-visible{opacity:1;transform:translateY(0);transition:opacity 820ms var(--curve),transform 820ms var(--curve)}[hidden]{display:none!important}.board-card[draggable="true"],.roadmap-card[draggable="true"]{cursor:grab}.board-card.is-dragging,.roadmap-card.is-dragging{cursor:grabbing;opacity:.42;transform:scale(.98)}[data-drop-horizon].is-drop-target{box-shadow:inset 0 0 0 2px var(--green),0 14px 34px rgba(8,119,92,.12)}.toolbar .primary-save{background:var(--green);color:#fff;font-weight:750;box-shadow:0 9px 22px rgba(8,119,92,.24)}.toolbar .primary-save:hover{background:#075f4a;color:#fff}.toolbar button:disabled{cursor:not-allowed;opacity:.42;transform:none}.save-status{align-self:center;color:var(--muted);font-size:.72rem}.workflow-label{display:inline-flex;border-radius:999px;background:var(--soft-green);padding:4px 9px;color:var(--green);font-size:.64rem;font-weight:800;text-transform:uppercase}.outcome-actions{display:flex;justify-content:flex-end;margin:-8px 0 12px}.outcome-actions button{border:0;border-radius:999px;background:var(--surface);padding:9px 13px;box-shadow:inset 0 0 0 1px var(--line);font:inherit;font-size:.78rem;font-weight:700}.board-card [contenteditable="true"]{border-radius:4px;outline:0}.board-card [contenteditable="true"]:focus{background:rgba(255,255,255,.8);box-shadow:0 0 0 2px #f0a929}.board-card [data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--muted)}
-@media(max-width:920px){header{grid-template-columns:1fr;gap:12px}header h1{grid-row:1}.metadata{justify-self:start;text-align:left}.horizon-grid{grid-template-columns:1fr}.horizon-grid>.lane{grid-column:auto}.strategy-grid,.decision-grid,.evidence-grid,.portfolio-grid,.quarter-grid,.metrics{grid-template-columns:1fr}.portfolio-grid>.roadmap-card:nth-child(1){grid-column:auto}}
-@media(max-width:760px){main{padding:20px 14px 38px}header{padding:10px 2px 24px}header h1{font-size:2.2rem}.toolbar{align-items:stretch}.toolbar label{flex:1 1 130px}.toolbar select{width:100%}.toolbar button{flex:1 1 auto}.tabs{width:100%;border-radius:18px;overflow-x:auto}.tabs button{padding:9px 12px}.tabpanel{padding-top:20px}.horizon-grid{gap:14px}.horizon-grid>.lane{padding:6px;border-radius:18px}.board-card,.roadmap-card{border-radius:13px;padding:14px}.board-card::before,.roadmap-card::before{border-radius:13px 0 0 13px}section[aria-labelledby="strategy-frame"],section[aria-labelledby="decision-summary"],#evidence-risk{margin-top:38px}.strategy-grid>div,.decision-grid>section,.evidence-grid>section{padding:19px}.timeline-row{grid-template-columns:1fr}.marker-path{padding-left:34px}}
+.reveal{opacity:0;transform:translateY(3px)}.reveal.is-visible{opacity:1;transform:translateY(0);transition:opacity 140ms var(--curve),transform 140ms var(--curve)}[hidden]{display:none!important}.board-card[draggable="true"],.roadmap-card[draggable="true"]{cursor:grab}.board-card.is-dragging,.roadmap-card.is-dragging{cursor:grabbing;opacity:.42;transform:scale(.98)}[data-drop-horizon].is-drop-target{box-shadow:inset 0 0 0 2px var(--green),0 14px 34px rgba(8,119,92,.12)}.toolbar .primary-save{background:var(--green);color:#fff;font-weight:750;box-shadow:none}.toolbar .primary-save:hover{background:#075f4a;color:#fff}.toolbar button:disabled{cursor:not-allowed;opacity:.42;transform:none}.save-status{align-self:center;color:var(--muted);font-size:.72rem}.workflow-label{display:inline-flex;border-radius:999px;background:var(--soft-green);padding:4px 9px;color:var(--green);font-size:.64rem;font-weight:800;text-transform:uppercase}.outcome-actions{display:flex;justify-content:flex-end;margin:-8px 0 12px}.outcome-actions button{border:0;border-radius:6px;background:var(--surface);padding:9px 13px;box-shadow:inset 0 0 0 1px var(--line);font:inherit;font-size:.78rem;font-weight:700}.board-card [contenteditable="true"]{border-radius:4px;outline:0}.board-card [contenteditable="true"]:focus{background:rgba(255,255,255,.8);box-shadow:0 0 0 2px #f0a929}.board-card [data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--muted)}
+@media(max-width:920px){.wrap>header{flex-wrap:wrap}.metadata{width:100%;text-align:left}.horizon-grid{grid-template-columns:1fr}.horizon-grid>.lane{grid-column:auto}.strategy-grid,.decision-grid,.evidence-grid,.portfolio-grid,.quarter-grid,.metrics{grid-template-columns:1fr}.portfolio-grid>.roadmap-card:nth-child(1){grid-column:auto}}
+@media(max-width:760px){main{padding:20px 14px 38px}header{padding:10px 2px 24px}header h1{font-size:2.2rem}.toolbar{align-items:stretch}.toolbar label{display:grid}.toolbar label{flex:1 1 130px}.toolbar select{width:100%}.toolbar button{flex:1 1 auto}.tabs{width:100%;overflow-x:auto}.tabs button{padding:9px 12px}.tabpanel{padding-top:20px}.horizon-grid{gap:14px}.horizon-grid>.lane{padding:6px;border-radius:18px}.board-card,.roadmap-card{border-radius:13px;padding:14px}.board-card::before,.roadmap-card::before{border-radius:13px 0 0 13px}.strategy-grid>div,.decision-grid>section,.evidence-grid>section{padding:0}.timeline-row{grid-template-columns:1fr}.marker-path{padding-left:34px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}.reveal{opacity:1;transform:none}}
 @media print{body{background:#fff}body::before{display:none}main{padding:0}.toolbar,.tabs{display:none}.tabpanel[hidden]{display:block!important}.reveal{opacity:1;transform:none}.board-card,.roadmap-card,.evidence-entry,.strategy-grid>div,.decision-grid>section,.evidence-grid>section{box-shadow:inset 0 0 0 1px rgba(18,24,22,.12);break-inside:avoid}}
 `;
@@ -469,10 +555,14 @@ function script(revision: number, stateScope?: string): string {
     saveButton.disabled = !changed;
     saveStatus.textContent = changed ? 'Unsaved changes' : '';
   };
+  const initialPanel = tabs.find(tab => tab.getAttribute('aria-selected') === 'true')?.getAttribute('aria-controls') ?? tabs[0]?.getAttribute('aria-controls');
   const showTab = (id, focus = false) => {
-    if (!tabs.some((tab) => tab.getAttribute('aria-controls') === id)) id = tabs[0]?.getAttribute('aria-controls');
+    if (!tabs.some((tab) => tab.getAttribute('aria-controls') === id)) id = initialPanel;
     tabs.forEach((tab) => { const active = tab.getAttribute('aria-controls') === id; tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1; if (active && focus) tab.focus(); });
     panels.forEach((panel) => { panel.hidden = panel.id !== id; });
+    const filterable = ['view-outcome', 'view-release', 'view-delivery'].includes(id);
+    document.querySelector('.toolbar').hidden = !filterable && saveButton.disabled && undoButton.disabled && !saveStatus.textContent;
+    statusFilter.closest('label').hidden = horizonFilter.closest('label').hidden = !filterable;
     const state = readState(); state.tab = id; writeState(state);
   };
   tabs.forEach((tab, index) => {
@@ -580,13 +670,34 @@ function script(revision: number, stateScope?: string): string {
     });
   });
   const applyFilters = () => {
-    document.querySelectorAll('[data-item]').forEach((item) => {
+    document.querySelectorAll('[data-item]:not([data-status="relationship"])').forEach((item) => {
       const statusMatches = statusFilter.value === 'all' || item.dataset.status === statusFilter.value;
       const horizonMatches = horizonFilter.value === 'all' || item.dataset.horizon === horizonFilter.value;
       item.hidden = !(statusMatches && horizonMatches);
     });
+    document.querySelectorAll('.release-timeline>section').forEach(section=>{
+      const count=section.querySelector('h3 span');
+      if(count) count.textContent=String(section.querySelectorAll('.timeline-row:not([hidden])').length);
+    });
     writeState({ ...readState(), tab: document.querySelector('[role="tab"][aria-selected="true"]').getAttribute('aria-controls'), status: statusFilter.value, horizon: horizonFilter.value });
   };
+  document.querySelectorAll('[data-outcome-ref]').forEach(ref => {
+    const card = document.querySelector('#view-outcome [data-item-id="' + CSS.escape(ref.dataset.outcomeRef) + '"]');
+    if (!card || !tabs.some(tab=>tab.id==='tab-outcome')) return;
+    const button = document.createElement('button');
+    button.type='button';
+    button.textContent=ref.textContent;
+    ref.replaceChildren(button);
+    button.addEventListener('click',()=>{
+      if (card.hidden) {
+        statusFilter.value=horizonFilter.value='all';
+        applyFilters();
+      }
+      showTab('view-outcome');
+      card.tabIndex=-1;
+      card.focus();
+    });
+  });
   statusFilter.addEventListener('change', applyFilters);
   horizonFilter.addEventListener('change', applyFilters);
   deliveryWindows.forEach((label, index) => {
@@ -699,12 +810,12 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
     options.horizon ??
     (typeof decision.horizon === 'string' ? decision.horizon : 'Now / Next / Later');
   const findings = [...assessRoadmap(roadmap), ...(options.portfolio?.findings ?? [])];
-  const qualityContent = `<section><h3>Provisional quality findings</h3><p>Advisory findings preserve recorded state and require explicit decisions where strategy is unresolved.</p>${list(
+  const qualityContent = `<details class="checks"><summary>Roadmap checks (${String(findings.length)})</summary>${list(
     findings.map(
       (finding) => `${finding.itemId === undefined ? '' : finding.itemId + ': '}${finding.message}`,
     ),
     'No quality gaps detected.',
-  )}</section>`;
+  )}</details>`;
   const portfolioContent =
     options.portfolio === undefined
       ? ''
@@ -720,47 +831,81 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
             )}</section>`;
           })
           .join('')}</section>`;
+  const { groups, changes } = workSummary(model, roadmap, options.history);
+  const progress = `<section class="progress">${groups
+    .map(({ label, items }) => {
+      const titles = items.map((item) => item.title);
+      const more = titles.slice(3);
+      return `<div><h3>${label} <span class="lane-count">${String(items.length)}</span></h3>${list(titles.slice(0, 3), 'None')}${more.length ? `<details><summary>${String(more.length)} more</summary>${list(more, '')}</details>` : ''}</div>`;
+    })
+    .join(
+      '',
+    )}</section>${changes.length ? `<details class="checks"><summary>Work history (${String(changes.length)})</summary>${list(changes, '')}</details>` : ''}`;
+  const choices = directionalDecisions(roadmap)
+    .map(
+      ({ label, choice, why }) =>
+        `<article><span class="muted">${escapeHtml(label)}</span><h4>${escapeHtml(choice)}</h4>${why ? '<p>' + escapeHtml(why) + '</p>' : ''}</article>`,
+    )
+    .join('');
+  const separateLog = options.views?.order?.includes('decisions');
+  const decisionLog =
+    [
+      choices ? `<section><h3>Decisions</h3>${choices}</section>` : '',
+      optionalListSection('Assumptions', frame.assumptions),
+      optionalListSection('Open questions', frame.openQuestions),
+    ].join('') || '<p>No decisions or assumptions yet.</p>';
   const decisionSections = [
     optionalListSection('Next actions', frame.nextActions),
-    optionalListSection('Deferrals', frame.deferrals),
-    optionalListSection('Validation needs', model.validationNeeds),
-    optionalListSection('Open questions', frame.openQuestions),
+    optionalListSection('Deferred', frame.deferrals),
+    separateLog ? '' : optionalListSection('Open questions', frame.openQuestions),
   ].join('');
-  const measures = roadmap.items.flatMap((item: RoadmapItem) =>
-    item.signal === undefined
-      ? []
-      : [`${item.signal.metric}: target ${String(item.signal.target)} ${item.signal.unit}`],
-  );
+  const measures = roadmap.items.flatMap((item: RoadmapItem) => measureLabel(item) ?? []);
   const projectContextSections = [
     optionalListSection('Measures', measures),
     optionalListSection('Risks', frame.risks),
-    optionalListSection('Assumptions', frame.assumptions),
+    separateLog ? '' : optionalListSection('Assumptions', frame.assumptions),
   ].join('');
-  const contextContent = `<section aria-labelledby="strategy-frame"><h2 id="strategy-frame">Project context</h2><div class="strategy-grid"><div><h3>Strategic anchor</h3><p>${escapeHtml(frame.anchor)}</p></div><div><h3>Current state</h3><p>${escapeHtml(frame.baseline)}</p></div></div></section>${decisionSections === '' ? '' : `<section aria-labelledby="decision-summary"><h2 id="decision-summary">Decisions and unknowns</h2><div class="decision-grid">${decisionSections}</div></section>`}${projectContextSections === '' ? '' : `<section id="evidence-risk" aria-labelledby="evidence-risk-heading"><h2 id="evidence-risk-heading">Project signals and constraints</h2><div class="evidence-grid">${projectContextSections}</div></section>`}`;
-  const tabs = [
-    ['context', 'Context', 'view-context'],
-    ['outcome', 'Outcomes', 'view-outcome'],
-    ['delivery', 'Delivery', 'view-delivery'],
-    ['release', 'Releases', 'view-release'],
-    ['dependency', 'Dependencies', 'view-dependency'],
-    ['history', 'Evidence / history', 'view-history'],
-  ] as const;
-  const configuredView = options.defaultView === 'evidence' ? 'history' : options.defaultView;
-  const defaultView = configuredView ?? 'context';
+  const contextContent = `${progress}<section aria-labelledby="strategy-frame"><h2 id="strategy-frame">Project context</h2><div class="strategy-grid"><div><h3>Goal</h3><p>${escapeHtml(frame.anchor)}</p></div><div><h3>Current state</h3><p>${escapeHtml(frame.baseline)}</p></div></div></section>${decisionSections === '' ? '' : `<section aria-labelledby="decision-summary"><h2 id="decision-summary">Priorities</h2><div class="decision-grid">${decisionSections}</div></section>`}${projectContextSections === '' ? '' : `<section id="evidence-risk" aria-labelledby="evidence-risk-heading"><h2 id="evidence-risk-heading">Measures and risks</h2><div class="evidence-grid">${projectContextSections}</div></section>`}`;
+  const labels: Record<RoadmapView, string> = {
+    context: 'Context',
+    outcome: 'Outcomes',
+    delivery: 'Delivery',
+    release: 'Releases',
+    dependency: 'Dependencies',
+    evidence: 'Evidence / history',
+    decisions: 'Decisions',
+  };
+  const order: readonly RoadmapView[] =
+    options.views?.order ??
+    (['context', 'outcome', 'delivery', 'release', 'dependency', 'evidence'] as const);
+  const tabs = order.map((key) => {
+    const view = key === 'evidence' ? 'history' : key;
+    return [
+      view,
+      escapeHtml(options.views?.labels?.[key]?.trim() || labels[key]),
+      'view-' + view,
+    ] as const;
+  });
+  const configured = options.defaultView ?? options.views?.default ?? 'context';
+  const initial = order.includes(configured) ? configured : order[0];
+  if (!initial) throw new Error('At least one roadmap view is required.');
+  const defaultView = initial === 'evidence' ? 'history' : initial;
   const defaultPanelId = `view-${defaultView}`;
   const panels = tabs
     .map(([view, label, id]) => {
-      const projection = view === 'context' ? model.views.overview : model.views[view];
+      const projection =
+        view === 'context' || view === 'decisions' ? model.views.overview : model.views[view];
       let content: string;
       if (view === 'context') content = contextContent + qualityContent + portfolioContent;
+      else if (view === 'decisions') content = decisionLog;
       else if (view === 'dependency') content = relationshipList(roadmap);
       else if (view === 'history') content = evidenceList(roadmap);
       else if (view === 'outcome')
-        content = `<div class="pattern pattern-outcome-lanes" data-pattern="outcome-lanes"><p class="pattern-note">Outcomes pair desired movement with measures and supporting work.</p>${outcomeLanes(projection.items, workflowStage(roadmap), roadmap)}</div>`;
+        content = `<div class="pattern pattern-outcome-lanes" data-pattern="outcome-lanes">${outcomeLanes(projection.items, workflowStage(roadmap), roadmap)}</div>`;
       else if (view === 'release') {
-        content = pattern('gantt-release', projection, view);
+        content = pattern('gantt-release', projection, releasePlan(model, roadmap), view);
       } else
-        content = `<div class="pattern pattern-delivery-plan" data-pattern="delivery-plan"><p class="pattern-note">Delivery shows recorded status, configured planning windows, or evidence-backed dates. Horizons alone do not imply dates.</p>${deliveryPlan(projection, roadmap)}</div>`;
+        content = `<div class="pattern pattern-delivery-plan" data-pattern="delivery-plan">${deliveryPlan(projection, roadmap)}</div>`;
       return `<section id="${id}" class="tabpanel" role="tabpanel" aria-labelledby="tab-${view}"${view === defaultView ? '' : ' hidden'}><h3>${label}</h3>${content}</section>`;
     })
     .join('');
@@ -771,18 +916,18 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
   const activeCount = roadmap.items.filter((item) => item.status === 'active').length;
   const proposedCount = roadmap.items.filter((item) => item.status === 'proposed').length;
   const metadata = [
-    `${String(activeCount)} active`,
+    `All items · ${String(activeCount)} active`,
     ...(proposedCount === 0 ? [] : [`${String(proposedCount)} proposed`]),
-    horizon,
+    ...(horizon === 'Now / Next / Later' ? [] : [horizon]),
     ...(audience === undefined ? [] : [`Audience: ${audience}`]),
     ...(decisionQuestion === undefined ? [] : [`Decision: ${decisionQuestion}`]),
   ];
 
   return `<!doctype html>
 <html lang="en" data-revision="${String(roadmap.revision)}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(roadmap.title)}</title><style>${styles()}${premiumStyles()}${releaseTimelineStyles()}${deliveryPlanStyles()}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(roadmap.title)}</title><style>${styles()}${repositoryStyles()}${releaseTimelineStyles()}${deliveryPlanStyles()}</style></head>
 <body><main><div class="wrap">
-  <header><p class="muted">Roadmap revision ${String(model.revision)} · Schema ${escapeHtml(model.schemaVersion)}</p><h1>${escapeHtml(model.title)}</h1><p class="metadata">${metadata.map(escapeHtml).join(' · ')} · <span class="quality-summary">${String(findings.length)} provisional findings — see Context</span></p></header>
-  <section id="roadmap-views" aria-labelledby="roadmap-heading"><h2 id="roadmap-heading">Roadmap</h2><div class="toolbar"><label>Status<select aria-label="Filter by status" data-filter="status"><option value="all">All statuses</option><option value="active">Active</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="proposed">Proposed</option></select></label><label>Horizon<select aria-label="Filter by horizon" data-filter="horizon"><option value="all">All horizons</option><option value="now">Now</option><option value="next">Next</option><option value="later">Later</option></select></label><button id="undo-change" type="button" aria-label="Undo last change" disabled>Undo</button><button id="save-roadmap" class="primary-save" type="button" disabled>Save roadmap</button><span id="save-status" class="save-status" role="status"></span></div><div class="tabs" role="tablist" aria-label="Roadmap views">${tabs.map(([view, label, id]) => `<button id="tab-${view}" type="button" role="tab" aria-controls="${id}" aria-selected="${String(view === defaultView)}" tabindex="${view === defaultView ? '0' : '-1'}">${label}</button>`).join('')}</div>${panels}</section>
+  <header><p class="muted">r${String(model.revision)}</p><h1>${escapeHtml(model.title)}</h1><p class="metadata">${metadata.map(escapeHtml).join(' · ')}</p></header>
+  <section id="roadmap-views" aria-label="Roadmap"><div class="tabs" role="tablist" aria-label="Roadmap views">${tabs.map(([view, label, id]) => `<button id="tab-${view}" type="button" role="tab" aria-controls="${id}" aria-selected="${String(view === defaultView)}" tabindex="${view === defaultView ? '0' : '-1'}">${label}</button>`).join('')}</div><div class="toolbar"><label>Status<select aria-label="Filter by status" data-filter="status"><option value="all">All statuses</option><option value="active">Active</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="proposed">Proposed</option></select></label><label>Horizon<select aria-label="Filter by horizon" data-filter="horizon"><option value="all">All horizons</option><option value="now">Now</option><option value="next">Near</option><option value="later">Next</option></select></label><button id="undo-change" type="button" aria-label="Undo last change" disabled>Undo</button><button id="save-roadmap" class="primary-save" type="button" disabled>Save roadmap</button><span id="save-status" class="save-status" role="status"></span></div>${panels}</section>
 </div></main><script type="application/json" id="roadmap-data">${embeddedData}</script><script>${script(roadmap.revision, options.stateScope).replaceAll('view-overview', defaultPanelId)}</script></body></html>\n`;
 }

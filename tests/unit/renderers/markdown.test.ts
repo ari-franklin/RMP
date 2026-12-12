@@ -57,7 +57,7 @@ describe('renderMarkdown', () => {
     expect(first).toContain('Selected format: Outcome lanes');
     expect(first).toContain('## Strategic anchor');
     expect(first).toContain('## Current focus');
-    expect(first).toContain('## Blockers');
+    expect(first).toContain('### Blocked');
     expect(first).toContain('## Validation needs');
   });
 
@@ -69,11 +69,11 @@ describe('renderMarkdown', () => {
   });
 });
 
-it('explains outcome measures and unknowns instead of repeating overview cards', () => {
+it('omits missing outcome measurements instead of repeating overview cards', () => {
   const markdown = renderMarkdown(state);
   expect(markdown).toContain('completed priorities: target 5 priorities');
-  expect(markdown).toContain('Baseline: unknown');
-  expect(markdown).toContain('Latest measurement: unknown');
+  expect(markdown).not.toContain('Baseline: unknown');
+  expect(markdown).not.toContain('Latest measurement: unknown');
   expect(markdown).toContain('Provisional quality findings');
 });
 

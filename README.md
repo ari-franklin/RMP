@@ -222,6 +222,42 @@ Exit codes are `0` for success, `1` for an operational or validation failure, an
 
 `roadmap.json` is the source of truth. Generated views must not be edited as independent roadmap state.
 
+## Read the roadmap
+
+The HTML overview and Markdown group deliverables by status, falling back to milestones when there are no deliverables. Completed and in-progress work stay visible even if their original planning horizon has changed. Up next lists proposals in Now or Next. Blocked work stays separate. Work history shows recorded status changes, newest first, from `.roadmap/history.jsonl`. The decision log explains the choices behind the work.
+
+The outcome roadmap labels the stored horizons `now`, `next`, and `later` as **Now**, **Near**, and **Next**. The release plan groups active deliverables by the outcomes they support. It follows release prerequisites and milestone links to show which bets contribute to each release. A date belongs on the timeline only when a committed release has an exact date with evidence. Forecasts stay separate.
+
+## Configure the HTML roadmap
+
+Set `views` in `.roadmap/config.json` and run `npx rmp sync`. New installs start with Context overview, Outcome roadmap, Release plan, and Decision and assumption log. For example, an editorial repo can put delivery first and give each tab a familiar name.
+
+```json
+{
+  "views": {
+    "default": "delivery",
+    "order": ["delivery", "outcome", "release"],
+    "labels": { "delivery": "Writing queue", "outcome": "Themes", "release": "Publication plan" }
+  }
+}
+```
+
+`order` lists exactly the tabs to show, in order. Choose from `context`, `outcome`, `delivery`, `release`, `decisions`, `dependency`, and `evidence`. Each ID can appear once. Labels change the display name only. Repos without an order keep the original six tabs. A browser returns to its last visible tab, then falls back to the configured default or the first visible tab. Sync and local saves both read this file.
+
+### Record a decision
+
+In `.roadmap/roadmap.json`, add entries under `extensions["rmp/decision"].decisions`. Record choices that shape the product, design or engineering approach. Explain why the choice matters. Keep task progress in the roadmap itself.
+
+```json
+{
+  "area": "design",
+  "choice": "Show supporting evidence on demand.",
+  "reason": "Readers need to compare the outcomes in a column before digging into one."
+}
+```
+
+Use `product`, `design`, or `engineering` for `area`. To include a recommendation, describe the proposed choice and add its `recommendationId`. The log shows the result once accepted or rejected and uses the recommendation rationale if you omit `reason`. Status changes alone never create entries. Assumptions and open questions come from `rmp/strategy.assumptions` and `rmp/strategy.openQuestions` in the roadmap extensions.
+
 ## Evidence And Authority
 
 RMP applies deterministic, corroborated, and successful measured-outcome evidence automatically by default. Inferred, ambiguous, or strategic evidence becomes a recommendation instead of silently changing roadmap state. Every automatic transition records its item, previous and new status, evidence references, authority rule, source, and timestamp in `history.jsonl`.

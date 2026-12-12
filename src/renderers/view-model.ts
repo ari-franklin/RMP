@@ -6,6 +6,7 @@ import type {
   Relationship,
   Roadmap,
   RoadmapItem,
+  TransitionReceipt,
 } from '../types/index.js';
 
 export interface ProjectedItem extends RoadmapItem {
@@ -163,6 +164,16 @@ export function buildRoadmapViewModel(roadmap: Roadmap): RoadmapViewModel {
 }
 
 /** Derived explanations never alter canonical statuses or outcome authority. */
+export function measureLabel(item: RoadmapItem): string | undefined {
+  const signal = item.signal;
+  if (
+    !signal ||
+    (signal.metric === 'success measure' && signal.target === 1 && signal.unit === 'target')
+  )
+    return undefined;
+  return `${signal.metric}: target ${String(signal.target)} ${signal.unit}`;
+}
+
 export function outcomeDetails(item: RoadmapItem, roadmap: Roadmap): string[] {
   const baseline = item.extensions['rmp/quality']?.baseline;
   const latest = [...(item.measurements ?? [])].sort((a, b) =>
@@ -180,19 +191,16 @@ export function outcomeDetails(item: RoadmapItem, roadmap: Roadmap): string[] {
     latest.evidenceIds.some((id) =>
       roadmap.evidence.some((entry) => entry.id === id && entry.class === 'observedOutcome'),
     );
+  const measure = measureLabel(item);
   return [
-    item.signal === undefined
-      ? 'Signal: unknown'
-      : `${item.signal.metric}: target ${String(item.signal.target)} ${item.signal.unit}`,
-    `Baseline: ${typeof baseline === 'number' ? String(baseline) : 'unknown'}`,
-    latest === undefined
-      ? 'Latest measurement: unknown'
-      : `Latest measurement: ${String(latest.value)} (${latest.observedAt})`,
+    ...(measure ? [measure] : []),
+    ...(typeof baseline === 'number' ? [`Baseline: ${String(baseline)}`] : []),
+    ...(latest ? [`Latest measurement: ${String(latest.value)} (${latest.observedAt})`] : []),
     ...(item.status === 'completed'
       ? [
           achieved
-            ? 'Achieved: supported by measured outcome evidence'
-            : 'Completed status recorded; achievement not demonstrated by measured evidence',
+            ? 'Measurements confirm the target was met.'
+            : 'Marked complete. Measurements haven’t confirmed the target was met.',
         ]
       : []),
     ...evidence.map((entry) => `Evidence: ${entry}`),
@@ -201,7 +209,7 @@ export function outcomeDetails(item: RoadmapItem, roadmap: Roadmap): string[] {
       .map((entry) => {
         const source = roadmap.items.find((candidate) => candidate.id === entry.from);
         const ids = source ? itemEvidenceIds(source, roadmap) : [];
-        return `Supporting work: ${source?.title ?? entry.from} (${source?.status ?? 'unknown'}). Expected impact: ${entry.expectedImpact ?? 'unknown'}. Evidence: ${ids.length === 0 ? 'unknown' : ids.join(', ')}`;
+        return `Supporting work: ${source?.title ?? entry.from} (${source?.status ?? 'unknown'}).${entry.expectedImpact ? ' Expected impact: ' + entry.expectedImpact : ''}${ids.length ? ' Evidence: ' + ids.join(', ') : ''}`;
       }),
   ];
 }
@@ -217,4 +225,103 @@ export function childRoadmapLink(path: string): string | undefined {
   )
     return undefined;
   return `../${segments.map(encodeURIComponent).join('/')}/.roadmap/roadmap.html`;
+}
+
+export function directionalDecisions(roadmap: Roadmap) {
+  const entries = roadmap.extensions['rmp/decision']?.decisions;
+  if (!Array.isArray(entries)) return [];
+  return entries.flatMap((entry: unknown) => {
+    if (!entry || typeof entry !== 'object') return [];
+    const { area, choice, reason, recommendationId } = entry as Record<string, unknown>;
+    if (area !== 'product' && area !== 'design' && area !== 'engineering') return [];
+    if (typeof choice !== 'string' || !choice.trim()) return [];
+    const recommendation = roadmap.recommendations.find((r) => r.id === recommendationId);
+    if (
+      recommendationId !== undefined &&
+      recommendation?.status !== 'accepted' &&
+      recommendation?.status !== 'rejected'
+    )
+      return [];
+    const why = typeof reason === 'string' && reason.trim() ? reason : recommendation?.rationale;
+    const item = roadmap.items.find((i) => i.id === recommendation?.itemId);
+    return [
+      {
+        label: [area, recommendation?.status, item?.title].filter(Boolean).join(' · '),
+        choice,
+        why,
+      },
+    ];
+  });
+}
+
+export function workSummary(
+  model: RoadmapViewModel,
+  roadmap: Roadmap,
+  history: readonly TransitionReceipt[] = [],
+) {
+  const delivery = model.views.delivery.items;
+  const work = delivery.some((i) => i.kind === 'deliverable')
+    ? delivery.filter((i) => i.kind === 'deliverable')
+    : delivery;
+  const groups = [
+    { label: 'Completed', items: work.filter((i) => i.status === 'completed') },
+    { label: 'In progress', items: work.filter((i) => i.status === 'active') },
+    {
+      label: 'Up next',
+      items: work.filter((i) => i.status === 'proposed' && i.horizon !== 'later'),
+    },
+    { label: 'Blocked', items: work.filter((i) => i.status === 'blocked') },
+  ];
+  const names = new Map(roadmap.items.map((i) => [i.id, i.title]));
+  const changes = [...history]
+    .reverse()
+    .map(
+      (r) =>
+        `${r.timestamp.slice(0, 10)} · ${names.get(r.itemId) ?? r.itemId} · ${r.previousStatus} → ${r.newStatus}`,
+    );
+  return { groups, changes };
+}
+
+export const horizonLabels = { now: 'Now', next: 'Near', later: 'Next' } as const;
+
+// Only follow explicit release scope and ownership. A prerequisite release
+// can support a different outcome, so never traverse its dependencies.
+export function releasePlan(model: RoadmapViewModel, roadmap: Roadmap) {
+  const links = roadmap.relationships;
+  const work = model.views.delivery.items;
+  const bets = work.filter((i) => i.kind === 'deliverable');
+  const milestones = work.filter((i) => i.kind === 'milestone');
+  const outcomes = model.views.outcome.items;
+  const supports = (ids: Set<string>) =>
+    outcomes.filter((o) =>
+      links.some((l) => l.type === 'supports' && ids.has(l.from) && l.to === o.id),
+    );
+  const active = bets
+    .filter((b) => b.status === 'active')
+    .map((bet) => ({
+      bet,
+      outcomes: supports(new Set([bet.id])),
+      checkpoints: milestones.filter(
+        (m) =>
+          (m.status === 'active' || m.status === 'blocked') &&
+          links.some((l) => l.type === 'delivers' && l.from === m.id && l.to === bet.id),
+      ),
+    }));
+  const releases = model.views.release.items.map((release) => {
+    const scope = new Set<string>([release.id]);
+    for (const link of links) {
+      if (link.type === 'dependsOn' && link.from === release.id) scope.add(link.to);
+      if ((link.type === 'gates' || link.type === 'delivers') && link.to === release.id)
+        scope.add(link.from);
+    }
+    const checkpoints = milestones.filter((m) => scope.has(m.id));
+    for (const link of links) {
+      if (link.type === 'delivers' && checkpoints.some((m) => m.id === link.from))
+        scope.add(link.to);
+    }
+    const related = bets.filter((b) => scope.has(b.id));
+    const ids = new Set([release.id, ...checkpoints.map((m) => m.id), ...related.map((b) => b.id)]);
+    return { release, outcomes: supports(ids), bets: related, checkpoints };
+  });
+  return { active, releases };
 }

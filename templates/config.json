@@ -7,7 +7,16 @@
     "inferred": "recommendation",
     "strategic": "recommendation"
   },
-  "views": { "default": "outcome" },
+  "views": {
+    "default": "context",
+    "order": ["context", "outcome", "release", "decisions"],
+    "labels": {
+      "context": "Context overview",
+      "outcome": "Outcome roadmap",
+      "release": "Release plan",
+      "decisions": "Decision and assumption log"
+    }
+  },
   "adapters": { "enabled": ["local", "git"] },
   "extensions": {}
 }

@@ -373,7 +373,7 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
         writes.push({
           path: 'ROADMAP.md',
           content:
-            renderMarkdown(reconciled.roadmap, portfolio) +
+            renderMarkdown(reconciled.roadmap, portfolio, allReceipts) +
             (sourceHealth ? `\n## Source freshness\n\n${sourceHealthMessage(sourceHealth)}\n` : ''),
         });
       if (format === 'all' || format === 'html')
@@ -384,7 +384,8 @@ export async function runSync(options: RunSyncOptions): Promise<RunSyncResult> {
               options.renderHtml
                 ? options.renderHtml(reconciled.roadmap)
                 : defaultRenderHtml(reconciled.roadmap, {
-                    defaultView: current.config.views.default,
+                    views: current.config.views,
+                    history: allReceipts,
                     stateScope: resolve(options.root),
                     ...(portfolio ? { portfolio } : {}),
                   }),

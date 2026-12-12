@@ -261,7 +261,6 @@ describe('renderHtml', () => {
       'Which signal is durable?',
       'Validate adoption signal',
       'Hosted synchronization',
-      'Validation needs',
     ]) {
       expect(html).toContain(text);
     }
@@ -274,8 +273,8 @@ describe('renderHtml', () => {
     expect(html).toContain('class="timeline-dot"');
     expect(html).toContain('Forecast: 2026-10-01 to 2026-10-31');
     expect(html).toContain('class="timeline-marker"');
-    expect(html).toContain('Published <span>1</span>');
-    expect(html).toContain('Upcoming / date open <span>1</span>');
+    expect(html).toContain('Release dates <span>1</span>');
+    expect(html).toContain('Without a confirmed date <span>1</span>');
   });
 
   it('embeds responsive and print rules plus local editing, evidence, save, and reset controls', () => {
@@ -318,11 +317,11 @@ describe('decision-oriented outcomes', () => {
     };
     const html = renderHtml(state);
     expect(html).toContain('Where to focus?');
-    expect(html).toContain('Baseline: unknown');
+    expect(html).not.toContain('Baseline: unknown');
     expect(html).toContain('Latest measurement: 10');
     expect(html).toContain('Expected impact: Adoption');
     expect(html).toContain('ev-metric');
-    expect(html).toContain('Provisional quality findings');
+    expect(html).toContain('Roadmap checks');
     expect(html).toContain('data-edit-field="title"');
   });
 });
@@ -332,11 +331,11 @@ it('keeps completed outcomes visible and distinguishes unsupported achievement',
   const outcome = state.items[0];
   if (outcome === undefined) throw new Error('Missing outcome');
   outcome.status = 'completed';
-  expect(renderHtml(state)).toContain('achievement not demonstrated by measured evidence');
+  expect(renderHtml(state)).toContain('Measurements haven’t confirmed');
   const measurement = outcome.measurements?.[0];
   if (measurement === undefined) throw new Error('Missing measurement');
   measurement.successful = true;
-  expect(renderHtml(state)).toContain('Achieved: supported by measured outcome evidence');
+  expect(renderHtml(state)).toContain('Measurements confirm the target was met.');
 });
 
 it('renders independent child snapshots with safe local navigation', () => {
@@ -381,7 +380,7 @@ it('uses status flow for undated delivery without manufacturing planning windows
   expect(delivery).toContain('Supports: Increase adoption');
   expect(delivery).not.toContain('30 days');
   expect(delivery).not.toContain('delivery-plan-axis');
-  expect(html).toContain('provisional findings');
+  expect(html).not.toContain('provisional findings');
 });
 
 it('shows evidenced delivery dates without assigning undated work a date', () => {
@@ -392,6 +391,45 @@ it('shows evidenced delivery dates without assigning undated work a date', () =>
   const html = renderHtml(state);
   expect(html).toContain('data-delivery-schedule');
   expect(html).toContain('Committed: 2026-11-15');
-  expect(html).toContain('Date not evidenced');
+  expect(html).toContain('No confirmed date');
   expect(html).not.toContain('data-delivery-window="0"');
+});
+
+it('only logs explicit directional choices and resolved linked recommendations', () => {
+  const state = roadmap();
+  state.recommendations = (['accepted', 'rejected', 'open', 'accepted'] as const).map(
+    (status, i) => ({
+      status,
+      id: 'rec-' + String(i),
+      itemId: 'del-cli',
+      proposedStatus: 'completed',
+      supportingEvidenceIds: [],
+      conflictingEvidenceIds: [],
+      confidence: 'high',
+      rationale: 'Reason ' + String(i),
+      requiredApprover: 'owner',
+    }),
+  );
+  state.extensions['rmp/decision'] = {
+    decisions: [
+      { area: 'design', choice: 'Use <compact> rows', reason: 'Fit more items' },
+      { area: 'product', choice: 'Support offline use', recommendationId: 'rec-0' },
+      { area: 'engineering', choice: 'Require hosting', recommendationId: 'rec-1' },
+      { area: 'product', choice: 'Undecided', recommendationId: 'rec-2' },
+      { area: 'task', choice: 'Finished work' },
+    ],
+  };
+  const html = renderHtml(state, {
+    views: { default: 'delivery', order: ['decisions'], labels: { decisions: '<Choices>' } },
+  });
+  expect(html).toMatch(/id="tab-decisions"[^>]*aria-selected="true"[^>]*>&lt;Choices&gt;/);
+  expect(html).toContain('Use &lt;compact&gt; rows');
+  expect(html).toContain('Fit more items');
+  expect(html).toContain('product · accepted');
+  expect(html).toContain('engineering · rejected');
+  expect(html).toContain('Reason 1');
+  expect(html).not.toContain('Undecided');
+  expect(html).not.toContain('Reason 3');
+  expect(html).not.toContain('Finished work');
+  expect(html).not.toContain('id="view-delivery"');
 });

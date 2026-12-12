@@ -1,9 +1,13 @@
 import { assessRoadmap } from '../quality/assess.js';
 import type { PortfolioReport } from '../portfolio/inspect.js';
 import { formatLabel } from '../formats/index.js';
-import type { Roadmap } from '../types/index.js';
+import type { Roadmap, TransitionReceipt } from '../types/index.js';
 import {
   buildRoadmapViewModel,
+  workSummary,
+  releasePlan,
+  horizonLabels,
+  directionalDecisions,
   outcomeDetails,
   childRoadmapLink,
   type ProjectedItem,
@@ -18,14 +22,24 @@ function section(title: string, items: ProjectedItem[], empty: string): string[]
   return [`## ${title}`, '', ...(items.length === 0 ? [empty] : items.map(itemLine)), ''];
 }
 
-export function renderMarkdown(roadmap: Roadmap, portfolio?: PortfolioReport): string {
+export function renderMarkdown(
+  roadmap: Roadmap,
+  portfolio?: PortfolioReport,
+  history?: readonly TransitionReceipt[],
+): string {
   const model = buildRoadmapViewModel(roadmap);
   const decision = roadmap.extensions['rmp/decision'] ?? {};
-  const findings = [...assessRoadmap(roadmap), ...(portfolio?.findings ?? [])];
-  const currentDelivery = model.views.delivery.items.filter(
-    (item) => item.horizon !== 'later' || item.commitment !== 'exploratory',
+  const decisionFields = ['audience', 'horizon', 'decision'].flatMap((key) =>
+    typeof decision[key] === 'string' ? [`- ${key}: ${decision[key]}`] : [],
   );
-  const blockers = currentDelivery.filter((item) => item.status === 'blocked');
+  const findings = [...assessRoadmap(roadmap), ...(portfolio?.findings ?? [])];
+  const { groups, changes } = workSummary(model, roadmap, history);
+  const plan = releasePlan(model, roadmap);
+  const decisions = directionalDecisions(roadmap);
+  const strategy = roadmap.extensions.strategy ?? roadmap.extensions['rmp/strategy'];
+  const assumptions = Array.isArray(strategy?.assumptions)
+    ? strategy.assumptions.filter((a): a is string => typeof a === 'string')
+    : [];
   const lines = [
     `# ${model.title}`,
     '',
@@ -34,21 +48,35 @@ export function renderMarkdown(roadmap: Roadmap, portfolio?: PortfolioReport): s
     `Rationale: ${model.format.rationale}`,
     '',
     ...section('Strategic anchor', model.views.outcome.items, 'No measurable outcome is defined.'),
-    ...section('Current focus', currentDelivery, 'No current delivery work is defined.'),
+    '## Current focus',
+    '',
+    ...groups.flatMap(({ label, items }) => [
+      `### ${label}`,
+      '',
+      ...(items.length ? items.map(itemLine) : ['None']),
+      '',
+    ]),
+    ...(decisions.length
+      ? [
+          '## Decisions',
+          '',
+          ...decisions.map(
+            ({ label, choice, why }) => `- **${choice}** (${label})${why ? ' — ' + why : ''}`,
+          ),
+          '',
+        ]
+      : []),
+    ...(assumptions.length ? ['## Assumptions', '', ...assumptions.map((a) => '- ' + a), ''] : []),
     '## Outcomes',
     '',
     ...(model.views.outcome.items.length === 0
       ? ['No outcomes are defined. Define the change this work should produce.']
       : model.views.outcome.items.flatMap((item) => [
-          itemLine(item),
+          itemLine(item) + ` · ${horizonLabels[item.horizon]}`,
           ...outcomeDetails(item, roadmap).map((detail) => `  - ${detail}`),
         ])),
     '',
-    '## Decision frame',
-    '',
-    ...['audience', 'horizon', 'decision'].map(
-      (key) => `- ${key}: ${typeof decision[key] === 'string' ? decision[key] : 'unknown'}`,
-    ),
+    ...(decisionFields.length ? ['## Decision frame', '', ...decisionFields] : []),
     '',
     '## Provisional quality findings',
     '',
@@ -78,8 +106,21 @@ export function renderMarkdown(roadmap: Roadmap, portfolio?: PortfolioReport): s
           }),
           '',
         ]),
-    ...section('Releases', model.views.release.items, 'No releases are defined.'),
-    ...section('Blockers', blockers, 'No blockers are recorded.'),
+    '## Release plan',
+    '',
+    ...plan.active.flatMap(({ bet, outcomes, checkpoints }) => [
+      itemLine(bet),
+      ...outcomes.map((o) => '  - Outcome: ' + o.title),
+      ...checkpoints.map((m) => '  ' + itemLine(m)),
+    ]),
+    ...plan.releases.flatMap(({ release, outcomes, bets, checkpoints }) => [
+      itemLine(release),
+      ...outcomes.map((o) => '  - Outcome: ' + o.title),
+      ...[...bets, ...checkpoints].map((m) => '  ' + itemLine(m)),
+    ]),
+    ...(plan.active.length || plan.releases.length ? [] : ['No active bets or releases.']),
+    '',
+    ...(changes.length ? ['## Work history', '', ...changes.map((c) => '- ' + c), ''] : []),
     '## Recommendations',
     '',
     ...(roadmap.recommendations.length === 0

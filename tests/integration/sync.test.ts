@@ -114,6 +114,11 @@ describe('runSync', () => {
 
     expect(result.receipts).toHaveLength(1);
     expect(result.roadmap.items[0]?.status).toBe('completed');
+    for (const file of ['ROADMAP.md', '.roadmap/roadmap.html']) {
+      const content = await readFile(join(root, file), 'utf8');
+      expect(content).toContain('Work history');
+      expect(content).toContain('→ completed');
+    }
     expect(await readFile(join(root, 'ROADMAP.md'), 'utf8')).toContain('Revision: 1');
     expect(await readFile(join(root, '.roadmap', 'roadmap.html'), 'utf8')).toContain(
       'data-revision="1"',

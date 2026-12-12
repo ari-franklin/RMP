@@ -13,66 +13,53 @@ Rationale: Horizon clarity is useful without unsupported date precision.
 
 ## Current focus
 
+### Completed
+
 - **Offline-first RMP toolkit** (completed; high confidence)
+- **Roadmaps expose decision gaps and upgrade guidance safely** (completed; high confidence)
+
+### In progress
+
 - **Notion MVP: Keep Blogging’s editorial roadmap current** (active; medium confidence)
 - **Phase 6: Connected evidence — Notion first, GitHub follows** (active; medium confidence)
-- **Roadmaps expose decision gaps and upgrade guidance safely** (completed; high confidence)
-- **MVP package and critical journeys are verified** (completed; high confidence)
-- **N1: Preview migration without losing post IDs or curation** (completed; medium confidence)
-- **Notion reference connector passes live reliability and provenance gates** (proposed; medium confidence)
+
+### Up next
+
 - **Cross-view status semantics and controls** (proposed; medium confidence)
 - **Phase 7: Hosted collaboration and multi-user editing** (proposed; low confidence)
 - **Phase 9: Signed and verifiable transition receipts** (proposed; medium confidence)
-- **Every roadmap view has tested status rules and presentation criteria** (proposed; medium confidence)
-- **N2: Read complete Notion snapshots securely** (completed; medium confidence)
-- **N3: Map editorial statuses and preserve the two-post Now queue** (completed; medium confidence)
-- **N4: Refresh safely with last-good data and stale notices** (completed; medium confidence)
-- **N5: Preserve Blogging views on every sync and save** (active; medium confidence)
-- **N6: Validate the live Blogging workflow before cutover** (proposed; medium confidence)
-- **NS: Verify credential safety and ongoing dependency checks** (proposed; medium confidence)
-- **A multi-user pilot resolves concurrent proposals without state divergence** (proposed; low confidence)
-- **Threat model and cross-machine verification format are approved** (proposed; medium confidence)
-- **GitHub: Keep team release and deployment status current** (proposed; low confidence)
-- **GitHub: Validate live release/deployment evidence in a team repository** (proposed; low confidence)
-- **GitHub: Define release/deployment mapping and select a team pilot** (proposed; low confidence)
+
+### Blocked
+
+- **Phase 10: Bidirectional provider updates** (blocked; low confidence)
+
+## Assumptions
+
+- Repositories remain the canonical owner of roadmap state.
+- Provider integrations can preserve provenance without storing credentials in roadmap files.
 
 ## Outcomes
 
-- **Statuses are contextual to the view one is looking at** (proposed; medium confidence)
-  - success measure: target 1 target
-  - Baseline: unknown
-  - Latest measurement: unknown
-  - Supporting work: Roadmaps expose decision gaps and upgrade guidance safely (completed). Expected impact: Each view explains its own decision, measures and execution context without unsupported precision.. Evidence: ev-local-plan-del-roadmap-decision-quality
-- **Roadmap evidence connects across tools and repositories** (active; medium confidence)
+- **Statuses are contextual to the view one is looking at** (proposed; medium confidence) · Now
+  - Supporting work: Roadmaps expose decision gaps and upgrade guidance safely (completed). Expected impact: Each view explains its own decision, measures and execution context without unsupported precision. Evidence: ev-local-plan-del-roadmap-decision-quality
+- **Roadmap evidence connects across tools and repositories** (active; medium confidence) · Now
   - validated connected-evidence capability gates: target 3 phases
-  - Baseline: unknown
-  - Latest measurement: unknown
-  - Supporting work: Offline-first RMP toolkit (completed). Expected impact: Provides the repository-native evidence baseline. Evidence: unknown
-  - Supporting work: Phase 6: Connected evidence — Notion first, GitHub follows (active). Expected impact: Brings live evidence into the existing authority model. Evidence: unknown
-  - Supporting work: Phase 8: Cross-repository portfolio aggregation (proposed). Expected impact: Makes cross-repository tradeoffs and dependencies visible. Evidence: unknown
-  - Supporting work: Phase 10: Bidirectional provider updates (blocked). Expected impact: Closes the loop between accepted roadmap changes and planning providers. Evidence: unknown
-  - Supporting work: Notion MVP: Keep Blogging’s editorial roadmap current (active). Expected impact: Current provider evidence reduces manual roadmap corrections.. Evidence: unknown
-  - Supporting work: GitHub: Keep team release and deployment status current (proposed). Expected impact: Current provider evidence reduces manual roadmap corrections.. Evidence: unknown
-- **Roadmap outcomes can launch their next delivery workflow** (proposed; medium confidence)
-  - success measure: target 1 target
-  - Baseline: unknown
-  - Latest measurement: unknown
-- **Teams collaborate without weakening roadmap trust** (active; medium confidence)
+  - Supporting work: Offline-first RMP toolkit (completed). Expected impact: Provides the repository-native evidence baseline
+  - Supporting work: Phase 6: Connected evidence — Notion first, GitHub follows (active). Expected impact: Brings live evidence into the existing authority model
+  - Supporting work: Phase 8: Cross-repository portfolio aggregation (proposed). Expected impact: Makes cross-repository tradeoffs and dependencies visible
+  - Supporting work: Phase 10: Bidirectional provider updates (blocked). Expected impact: Closes the loop between accepted roadmap changes and planning providers
+  - Supporting work: Notion MVP: Keep Blogging’s editorial roadmap current (active). Expected impact: Current provider evidence reduces manual roadmap corrections.
+  - Supporting work: GitHub: Keep team release and deployment status current (proposed). Expected impact: Current provider evidence reduces manual roadmap corrections.
+- **Roadmap outcomes can launch their next delivery workflow** (proposed; medium confidence) · Near
+- **Teams collaborate without weakening roadmap trust** (active; medium confidence) · Near
   - validated collaboration and integrity capability gates: target 3 phases
-  - Baseline: unknown
-  - Latest measurement: unknown
-  - Supporting work: Offline-first RMP toolkit (completed). Expected impact: Provides conservative authority and append-only history. Evidence: unknown
-  - Supporting work: Cross-view status semantics and controls (proposed). Expected impact: Makes roadmap state legible and consistent with the purpose of each view. Evidence: unknown
-  - Supporting work: Phase 7: Hosted collaboration and multi-user editing (proposed). Expected impact: Supports shared decisions without state divergence. Evidence: unknown
-  - Supporting work: Phase 9: Signed and verifiable transition receipts (proposed). Expected impact: Preserves trust as evidence and collaboration cross machine boundaries. Evidence: unknown
-  - Supporting work: Phase 10: Bidirectional provider updates (blocked). Expected impact: Applies reviewed changes with explicit authority and rollback. Evidence: unknown
-  - Supporting work: Roadmaps expose decision gaps and upgrade guidance safely (completed). Expected impact: Expose evidence gaps and parent-child disagreement while preserving canonical authority and local protocol additions.. Evidence: ev-local-plan-del-roadmap-decision-quality
+  - Supporting work: Offline-first RMP toolkit (completed). Expected impact: Provides conservative authority and append-only history
+  - Supporting work: Cross-view status semantics and controls (proposed). Expected impact: Makes roadmap state legible and consistent with the purpose of each view
+  - Supporting work: Phase 7: Hosted collaboration and multi-user editing (proposed). Expected impact: Supports shared decisions without state divergence
+  - Supporting work: Phase 9: Signed and verifiable transition receipts (proposed). Expected impact: Preserves trust as evidence and collaboration cross machine boundaries
+  - Supporting work: Phase 10: Bidirectional provider updates (blocked). Expected impact: Applies reviewed changes with explicit authority and rollback
+  - Supporting work: Roadmaps expose decision gaps and upgrade guidance safely (completed). Expected impact: Expose evidence gaps and parent-child disagreement while preserving canonical authority and local protocol additions. Evidence: ev-local-plan-del-roadmap-decision-quality
 
-## Decision frame
-
-- audience: unknown
-- horizon: unknown
-- decision: unknown
 
 ## Provisional quality findings
 
@@ -128,18 +115,50 @@ Advisory only; recorded state and strategic authority are preserved.
 - mil-github-release-scope: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
 - mil-github-release-pilot: Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId.
 
-## Releases
+## Release plan
 
+- **Notion MVP: Keep Blogging’s editorial roadmap current** (active; medium confidence)
+  - Outcome: Roadmap evidence connects across tools and repositories
+  - **N5: Preserve Blogging views on every sync and save** (active; medium confidence)
+- **Phase 6: Connected evidence — Notion first, GitHub follows** (active; medium confidence)
+  - Outcome: Roadmap evidence connects across tools and repositories
 - **Phase 1: Canonical contracts and protocol assets** (completed; high confidence; Published: 2026-09-22)
 - **Phase 6: Connected evidence preview** (proposed; medium confidence)
+  - Outcome: Roadmap evidence connects across tools and repositories
+  - **Phase 6: Connected evidence — Notion first, GitHub follows** (active; medium confidence)
+  - **Notion reference connector passes live reliability and provenance gates** (proposed; medium confidence)
 - **Phase 7: Collaboration preview** (proposed; low confidence)
+  - Outcome: Teams collaborate without weakening roadmap trust
+  - **Phase 7: Hosted collaboration and multi-user editing** (proposed; low confidence)
+  - **A multi-user pilot resolves concurrent proposals without state divergence** (proposed; low confidence)
 - **Phase 8: Portfolio preview** (proposed; low confidence)
+  - Outcome: Roadmap evidence connects across tools and repositories
+  - **Phase 8: Cross-repository portfolio aggregation** (proposed; low confidence)
+  - **Three repository roadmaps aggregate without ID or authority conflicts** (proposed; low confidence)
 - **Phase 9: Verifiable history preview** (proposed; medium confidence)
+  - Outcome: Teams collaborate without weakening roadmap trust
+  - **Phase 9: Signed and verifiable transition receipts** (proposed; medium confidence)
+  - **Threat model and cross-machine verification format are approved** (proposed; medium confidence)
 - **Phase 10: Bidirectional synchronization preview** (blocked; low confidence)
+  - Outcome: Roadmap evidence connects across tools and repositories
+  - Outcome: Teams collaborate without weakening roadmap trust
+  - **Phase 10: Bidirectional provider updates** (blocked; low confidence)
+  - **One provider supports idempotent writeback with approval and rollback** (blocked; low confidence)
 
-## Blockers
+## Work history
 
-No blockers are recorded.
+- 2026-11-03 · Roadmaps expose decision gaps and upgrade guidance safely · active → completed
+- 2026-10-25 · N5: Preserve Blogging views on every sync and save · proposed → active
+- 2026-10-20 · N4: Refresh safely with last-good data and stale notices · active → completed
+- 2026-10-20 · N4: Refresh safely with last-good data and stale notices · proposed → active
+- 2026-10-20 · N3: Map editorial statuses and preserve the two-post Now queue · active → completed
+- 2026-10-20 · N3: Map editorial statuses and preserve the two-post Now queue · proposed → active
+- 2026-10-20 · N2: Read complete Notion snapshots securely · active → completed
+- 2026-10-20 · N2: Read complete Notion snapshots securely · proposed → active
+- 2026-10-20 · N1: Preview migration without losing post IDs or curation · active → completed
+- 2026-10-20 · N1: Preview migration without losing post IDs or curation · proposed → active
+- 2026-10-20 · Notion MVP: Keep Blogging’s editorial roadmap current · proposed → active
+- 2026-09-20 · del-cli · proposed → active
 
 ## Recommendations
 

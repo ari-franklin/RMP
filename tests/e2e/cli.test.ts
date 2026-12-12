@@ -75,7 +75,7 @@ test('packed upgrade preserves local guidance and sync regenerates quality feedb
     JSON.parse(before),
   );
   expect(await readFile(join(fixture.root, '.roadmap/roadmap.html'), 'utf8')).toContain(
-    'Provisional quality findings',
+    'Roadmap checks',
   );
   const assessment = JSON.parse(
     await readFile(join(fixture.root, '.roadmap/assessment.json'), 'utf8'),

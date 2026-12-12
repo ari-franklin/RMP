@@ -70,7 +70,13 @@ describe('local roadmap server', () => {
     const roadmap = JSON.parse(await readFile('templates/roadmap.json', 'utf8')) as Roadmap;
     roadmap.extensions['rmp/view'] = { deliveryWindows: ['A', 'B', 'C'], layout: 'compact' };
     await writeFile(join(root, '.roadmap/roadmap.json'), JSON.stringify(roadmap));
-    const config = JSON.stringify({ views: { default: 'delivery' } });
+    const config = JSON.stringify({
+      views: {
+        default: 'delivery',
+        order: ['evidence', 'delivery'],
+        labels: { delivery: 'Writing queue' },
+      },
+    });
     await writeFile(join(root, '.roadmap/config.json'), config);
 
     const saved = await saveRoadmapChanges(root, {
@@ -83,6 +89,12 @@ describe('local roadmap server', () => {
     });
     const savedHtml = await readFile(join(root, '.roadmap/roadmap.html'), 'utf8');
     expect(savedHtml).toMatch(/id="tab-delivery"[^>]+aria-selected="true"/);
+    expect(savedHtml).toContain('>Writing queue</button>');
+    expect(savedHtml).not.toContain('id="tab-outcome"');
+    expect(savedHtml.indexOf('id="tab-history"')).toBeGreaterThan(0);
+    expect(savedHtml.indexOf('id="tab-history"')).toBeLessThan(
+      savedHtml.indexOf('id="tab-delivery"'),
+    );
     await runSync({ root, mode: 'sync', adapters: [] });
     expect(await readFile(join(root, '.roadmap/roadmap.html'), 'utf8')).toBe(savedHtml);
     expect(await readFile(join(root, '.roadmap/config.json'), 'utf8')).toBe(config);

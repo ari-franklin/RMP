@@ -45,3 +45,19 @@ describe('RMP configuration', () => {
     expect(protocol).toContain('## Final response');
   });
 });
+
+it.each([
+  { order: [] },
+  { order: ['outcome', 'outcome'] },
+  { order: ['bad'] },
+  { labels: { outcome: '  ' } },
+  { labels: { bad: 'Something' } },
+])('rejects invalid view configuration %j', (views) => {
+  expect(loadConfig({ views }).valid).toBe(false);
+});
+
+it('ships four views with context first', async () => {
+  const config = loadConfig(JSON.parse(await readFile('templates/config.json', 'utf8')));
+  expect(config.config?.views.order).toEqual(['context', 'outcome', 'release', 'decisions']);
+  expect(config.config?.views.default).toBe('context');
+});

@@ -9,6 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
+import { ReceiptHistory } from '../history/receipts.js';
 import { loadConfig } from '../config/index.js';
 import { assessRoadmap } from '../quality/assess.js';
 import { inspectGuidance } from '../quality/guidance.js';
@@ -192,6 +193,7 @@ export async function saveRoadmapChanges(
     );
     const config = loadConfig(JSON.parse(configText) as unknown);
     if (!config.valid) throw new Error('Invalid repository configuration');
+    const history = await new ReceiptHistory(root).read();
     const health = readSourceHealth(
       await readFile(join(root, '.roadmap/sources/notion-health.json'), 'utf8').catch(
         (error: unknown) => {
@@ -218,7 +220,8 @@ export async function saveRoadmapChanges(
         content: renderSourceNotice(
           (options.transformHtml ?? ((html) => html))(
             renderHtml(validated.value, {
-              defaultView: config.config.views.default,
+              views: config.config.views,
+              history,
               stateScope: resolve(root),
               ...(portfolio ? { portfolio } : {}),
             }),
@@ -230,7 +233,7 @@ export async function saveRoadmapChanges(
       {
         path: 'ROADMAP.md',
         content:
-          renderMarkdown(validated.value, portfolio) +
+          renderMarkdown(validated.value, portfolio, history) +
           (health ? `\n## Source freshness\n\n${sourceHealthMessage(health)}\n` : ''),
       },
     ]);

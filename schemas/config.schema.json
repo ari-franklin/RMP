@@ -32,8 +32,17 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "default": {
-          "enum": ["outcome", "delivery", "release", "dependency", "evidence"]
+        "default": { "$ref": "#/$defs/view" },
+        "order": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/view" }
+        },
+        "labels": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/view" },
+          "additionalProperties": { "type": "string", "pattern": "\\S" }
         }
       }
     },
@@ -58,6 +67,9 @@
     }
   },
   "$defs": {
+    "view": {
+      "enum": ["context", "outcome", "delivery", "release", "dependency", "evidence", "decisions"]
+    },
     "disposition": {
       "enum": ["automatic", "recommendation", "approval"]
     },
