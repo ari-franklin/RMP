@@ -142,3 +142,34 @@ it.each(['', 'bad\nheader'])('rejects missing or invalid tokens before fetch', (
   expect(() => new NotionClient(config, value, t)).toThrow('auth');
   expect(t.fetch).not.toHaveBeenCalled();
 });
+
+it('allows only schema inspection with a bare source ID', async () => {
+  const { dataSourceId } = config;
+  const schema = { id: dataSourceId, properties: {} };
+  const t = transport([json(schema)]);
+  const client = new NotionClient({ dataSourceId }, token, t);
+  expect(await client.schema()).toEqual(schema);
+  await expect(client.query()).rejects.toMatchObject({ code: 'schema' });
+  expect(t.fetch).toHaveBeenCalledExactlyOnceWith(
+    `https://api.notion.com/v1/data_sources/${dataSourceId}`,
+    expect.objectContaining({ method: 'GET', redirect: 'manual' }),
+  );
+});
+
+it('rejects ambiguous discovery settings and invalid IDs before fetch', () => {
+  const t = transport([]);
+  for (const input of [
+    { dataSourceId: '../users' },
+    { dataSourceId: config.dataSourceId, host: 'example.org' },
+    { dataSourceId: config.dataSourceId, statusPropertyId: 'status' },
+  ]) {
+    expect(() => new NotionClient(input, token, t)).toThrow('schema');
+  }
+  expect(t.fetch).not.toHaveBeenCalled();
+});
+
+it('rejects schema discovery for a different source', async () => {
+  const t = transport([json({ id: 'other' })]);
+  const client = new NotionClient({ dataSourceId: config.dataSourceId }, token, t);
+  await expect(client.schema()).rejects.toMatchObject({ code: 'schema' });
+});
