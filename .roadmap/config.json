@@ -13,7 +13,7 @@
     "labels": {
       "context": "Context overview",
       "outcome": "Outcome roadmap",
-      "release": "Release plan",
+      "release": "Bets and releases",
       "decisions": "Decision and assumption log"
     }
   },

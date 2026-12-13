@@ -25,13 +25,22 @@ export function transformContentCalendarHtml(html, roadmap, analytics = null) {
 
   html = hideElementById(html, 'section', 'evidence-risk');
 
+  // Match the editorial columns even when the default outcome labels change.
   html = html
+    .replace('<option value="next">Near</option>', '<option value="next">Next</option>')
+    .replace('<option value="later">Next</option>', '<option value="later">Later</option>')
     .replace(/(<button id="tab-outcome"[^>]*>)Outcomes(<\/button>)/, '$1Posts (Kanban)$2')
     .replace(/(<section id="view-outcome"[^>]*><h3>)Outcomes(<\/h3>)/, '$1Posts (Kanban)$2')
     .replace(/(<button id="tab-delivery"[^>]*>)Delivery(<\/button>)/, '$1Themes$2')
     .replace(/(<section id="view-delivery"[^>]*><h3>)Delivery(<\/h3>)/, '$1Themes$2')
-    .replace(/(<button id="tab-release"[^>]*>)Releases(<\/button>)/, '$1Releases (Published)$2')
-    .replace(/(<section id="view-release"[^>]*><h3>)Releases(<\/h3>)/, '$1Releases (Published)$2');
+    .replace(
+      /(<button id="tab-release"[^>]*>)(?:Releases|Bets and releases)(<\/button>)/,
+      '$1Releases (Published)$2',
+    )
+    .replace(
+      /(<section id="view-release"[^>]*><h3>)(?:Releases|Bets and releases)(<\/h3>)/,
+      '$1Releases (Published)$2',
+    );
 
   function transformSection(source, startId, endId, transform) {
     const start = source.indexOf(`<section id="${startId}"`);

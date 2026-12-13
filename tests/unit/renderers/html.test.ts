@@ -62,6 +62,7 @@ function roadmap(): Roadmap {
         id: 'rel-committed',
         kind: 'release',
         title: 'Committed release',
+        status: 'completed',
         commitment: 'committed',
         confidence: 'high',
         schedule: { precision: 'exact', date: '2026-11-15', evidenceIds: ['ev-plan'] },
@@ -232,7 +233,9 @@ describe('renderHtml', () => {
     const html = renderHtml(state);
 
     expect(html).toContain('Increase adoption');
-    expect(html).toContain('4 active');
+    expect(html).toMatch(/<main><div class="wrap">\s*<section id="roadmap-views"/);
+    expect(html).not.toContain('All items ·');
+    expect(html).not.toContain('>r12<');
     expect(html).not.toContain('No strategic anchor is recorded.');
     expect(html).not.toContain('No baseline is recorded.');
     expect(html).not.toContain('No next actions are recorded.');
@@ -249,10 +252,10 @@ describe('renderHtml', () => {
       decision: 'Sequence the release safely',
     });
 
+    expect(html).not.toContain('Now through 2026');
+    expect(html).not.toContain('Delivery team');
+    expect(html).not.toContain('Sequence the release safely');
     for (const text of [
-      'Delivery team',
-      'Now through 2026',
-      'Sequence the release safely',
       'Repository-first maintenance',
       'Roadmaps drift after delivery',
       'active repositories',
@@ -266,15 +269,24 @@ describe('renderHtml', () => {
     }
   });
 
-  it('renders exact releases as dated events and keeps forecast windows as open markers', () => {
-    const html = renderHtml(roadmap(), { format: 'gantt-release' });
-
+  it('shows only shipped releases, newest first, without forecast dates', () => {
+    const state = roadmap();
+    state.items.push(
+      item({
+        id: 'rel-old',
+        kind: 'release',
+        title: 'First version',
+        status: 'completed',
+        commitment: 'committed',
+        schedule: { precision: 'exact', date: '2026-09-01', evidenceIds: ['ev-plan'] },
+      }),
+    );
+    const html = renderHtml(state).split('id="view-release"')[1]?.split('<script')[0] ?? '';
     expect(html).toContain('<time datetime="2026-11-15">2026-11-15</time>');
-    expect(html).toContain('class="timeline-dot"');
-    expect(html).toContain('Forecast: 2026-10-01 to 2026-10-31');
-    expect(html).toContain('class="timeline-marker"');
-    expect(html).toContain('Release dates <span>1</span>');
-    expect(html).toContain('Without a confirmed date <span>1</span>');
+    expect(html).toContain('First version');
+    expect(html.indexOf('Committed release')).toBeLessThan(html.indexOf('First version'));
+    expect(html).not.toContain('Forecast release');
+    expect(html).not.toContain('2026-10-31');
   });
 
   it('embeds responsive and print rules plus local editing, evidence, save, and reset controls', () => {
@@ -316,7 +328,9 @@ describe('decision-oriented outcomes', () => {
       decision: 'Where to focus?',
     };
     const html = renderHtml(state);
-    expect(html).toContain('Where to focus?');
+    expect(html).not.toContain('Maintainers');
+    expect(html).not.toContain('Where to focus?');
+    expect(html).not.toContain('This year');
     expect(html).not.toContain('Baseline: unknown');
     expect(html).toContain('Latest measurement: 10');
     expect(html).toContain('Expected impact: Adoption');
@@ -432,4 +446,84 @@ it('only logs explicit directional choices and resolved linked recommendations',
   expect(html).not.toContain('Reason 3');
   expect(html).not.toContain('Finished work');
   expect(html).not.toContain('id="view-delivery"');
+});
+
+it('shows ordered bets before other proposals without changing their status or horizon', () => {
+  const state = roadmap();
+  const ids = ['del-a', 'del-b', 'del-c', 'del-d', 'del-e'];
+  state.items = ids.map((id) =>
+    item({ id, kind: 'deliverable', title: id, status: 'proposed', horizon: 'next' }),
+  );
+  state.extensions['rmp/strategy'] = { betOrder: ['del-e', 'del-c', 'del-b', 'del-d'] };
+  const before = structuredClone(state);
+  const html = renderHtml(state);
+  expect(html).toContain(
+    '<li>del-e</li><li>del-c</li><li>del-b</li><li>del-d</li></ul><details><summary>1 more</summary><ul><li>del-a</li>',
+  );
+  expect(state).toEqual(before);
+});
+
+it('omits historical phase prefixes only in the release plan', () => {
+  const state = roadmap();
+  const phase = { 'rmp/phase': { number: 7 } };
+  state.items = [
+    item({
+      id: 'del-a',
+      kind: 'deliverable',
+      title: 'Phase 7: Editing',
+      extensions: phase,
+      status: 'proposed',
+      horizon: 'next',
+    }),
+    item({ id: 'del-b', kind: 'deliverable', title: 'Phase 7: Sharing', extensions: phase }),
+    item({
+      id: 'rel-a',
+      kind: 'release',
+      title: 'Phase 7: Collaboration preview',
+      status: 'completed',
+      extensions: phase,
+    }),
+    item({ id: 'mil-a', kind: 'milestone', title: 'Phase 7: Verify sharing', extensions: phase }),
+  ];
+  state.relationships = [
+    { from: 'rel-a', to: 'del-a', type: 'dependsOn' },
+    { from: 'rel-a', to: 'mil-a', type: 'dependsOn' },
+  ];
+  const html = renderHtml(state);
+  const release = html.split('id="view-release"')[1]?.split('<script')[0] ?? '';
+  for (const title of ['Editing', 'Sharing', 'Collaboration preview', 'Verify sharing'])
+    expect(release).toContain(title);
+  expect(release).not.toContain('Phase 7:');
+  expect(html).toContain('Phase 7: Editing');
+  expect(state.items[0]?.title).toBe('Phase 7: Editing');
+});
+
+it('keeps saved priorities ahead of recent additions, with stable ties and unknown dates last', () => {
+  const state = roadmap();
+  const stamps = [
+    ['unknown', ''],
+    ['older', '2026-10-01'],
+    ['z-new', '2026-12-12'],
+    ['a-new', '2026-12-12'],
+    ['ranked', '2025-01-01'],
+  ] as const;
+  state.items = stamps.map(([id, addedAt]) =>
+    item({
+      id: 'del-' + id,
+      kind: 'deliverable',
+      title: id,
+      status: 'proposed',
+      horizon: 'later',
+      extensions: addedAt ? { 'rmp/planning': { addedAt } } : {},
+    }),
+  );
+  state.extensions['rmp/strategy'] = { betOrder: ['del-ranked'] };
+  const list = renderHtml(state).split('class="upcoming-bets"')[1]?.split('</ol>')[0] ?? '';
+  expect([...list.matchAll(/<strong>([^<]+)<\/strong>/g)].map((match) => match[1])).toEqual([
+    'ranked',
+    'z-new',
+    'a-new',
+    'older',
+    'unknown',
+  ]);
 });

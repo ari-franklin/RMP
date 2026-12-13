@@ -226,7 +226,9 @@ Exit codes are `0` for success, `1` for an operational or validation failure, an
 
 The HTML overview and Markdown group deliverables by status, falling back to milestones when there are no deliverables. Completed and in-progress work stay visible even if their original planning horizon has changed. Up next lists proposals in Now or Next. Blocked work stays separate. Work history shows recorded status changes, newest first, from `.roadmap/history.jsonl`. The decision log explains the choices behind the work.
 
-The outcome roadmap labels the stored horizons `now`, `next`, and `later` as **Now**, **Near**, and **Next**. The release plan groups active deliverables by the outcomes they support. It follows release prerequisites and milestone links to show which bets contribute to each release. A date belongs on the timeline only when a committed release has an exact date with evidence. Forecasts stay separate.
+To prioritize bets within In progress and Up next, list deliverable IDs in order under `extensions["rmp/strategy"].betOrder` in `.roadmap/roadmap.json`. Unranked bets follow in descending order of `extensions["rmp/planning"].addedAt`, an ISO timestamp recorded once when the bet is added. Ties keep file order and unknown dates come last. The agent suggests evidence-based priority changes in chat and waits for approval before changing ranks.
+
+The outcome roadmap labels the stored horizons `now`, `next`, and `later` as **Now**, **Near**, and **Next**. **Bets and releases** lists future bets across all horizons with their outcomes, including blocked work. Switch from Priority to Timeline to see expected completion in date order. For an estimated end date, set a bet's `schedule` to `{"precision":"exact","date":"2027-03-15","evidenceIds":[]}` or use `latest` for a window. Undated bets remain visible. Forecasts never create releases. Release history shows completed releases with summaries, newest first when publication dates have evidence.
 
 ## Optional Notion evidence
 
@@ -234,7 +236,7 @@ Use [Optional Notion evidence](docs/notion-provider.md) to connect one read-only
 
 ## Configure the HTML roadmap
 
-Set `views` in `.roadmap/config.json` and run `npx rmp sync`. New installs start with Context overview, Outcome roadmap, Release plan, and Decision and assumption log. For example, an editorial repo can put delivery first and give each tab a familiar name.
+Set `views` in `.roadmap/config.json` and run `npx rmp sync`. New installs start with Context overview, Outcome roadmap, Bets and releases, and Decision and assumption log. For example, an editorial repo can put delivery first and give each tab a familiar name.
 
 ```json
 {

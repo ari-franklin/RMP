@@ -52,6 +52,21 @@ When a user asks to show, see, view, or open the roadmap:
 When a user asks to summarize or explain the roadmap, respond in chat and open
 the visual roadmap only when it would help or the user also asks to see it.
 
+## Bet order and timing
+
+When rendering or showing the roadmap, review recent evidence, dependencies,
+blockers and outcome progress. Suggest priority changes only in chat when the
+evidence warrants them. Explain which bet should move, where and why. Keep
+these suggestions out of roadmap files and the webpage. Wait for explicit
+approval before changing the saved order.
+
+When adding a bet, record its original ISO timestamp in
+`extensions["rmp/planning"].addedAt`. Preserve it on later edits. List confirmed
+`rmp/strategy.betOrder` entries first, then unranked bets newest first. Keep
+source order for ties and place unknown dates last. A bet's optional
+`schedule.date` or the end of a forecast window expresses expected completion.
+Keep estimates separate from shipped releases. Never infer a date from rank.
+
 ## Authority boundaries
 
 Deterministic and corroborated execution evidence may update execution state.

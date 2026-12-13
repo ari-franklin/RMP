@@ -167,22 +167,110 @@
       "source": "local",
       "sourceRef": "plans/004-roadmap-quality-upgrades/plan.md",
       "summary": "Plan explicitly completed for del-roadmap-decision-quality"
+    },
+    {
+      "class": "deterministic",
+      "extensions": {
+        "rmp.dev/transition": {
+          "itemId": "mil-notion-n5",
+          "proposedStatus": "completed",
+          "sourceLinks": [
+            "plans/003-notion-content-sync/n5-acceptance.md"
+          ]
+        }
+      },
+      "id": "ev-local-plan-mil-notion-n5",
+      "observedAt": "1970-01-01T00:00:00.000Z",
+      "source": "local",
+      "sourceRef": "plans/003-notion-content-sync/n5-acceptance.md",
+      "summary": "Plan explicitly completed for mil-notion-n5"
+    },
+    {
+      "class": "strategic",
+      "extensions": {},
+      "id": "ev-integration-setup-20261212",
+      "observedAt": "2026-12-13T00:12:10.574Z",
+      "source": "User request to attach integration setup to future GitHub work",
+      "sourceRef": "plans/002-github-provider-sync/integration-setup.md",
+      "summary": "Design first-install integration choices and later management during GitHub scoping. Test the flow with team release and deployment evidence. Repository-specific filters remain independent."
+    },
+    {
+      "class": "deterministic",
+      "extensions": {},
+      "id": "ev-notion-isolation-audit-20261212",
+      "observedAt": "2026-12-13T00:19:51.276Z",
+      "source": "Merged Notion implementation and verification",
+      "sourceRef": "https://github.com/ari-franklin/RMP/blob/63a9efaa1faddd9c3dd58f800e7a7bea104e05be/plans/005-notion-read-only/plan.md",
+      "summary": "Phases 1A and 1B verified credential isolation and enabled ongoing dependency checks. The audit passed on the merged pilot PR."
+    },
+    {
+      "class": "deterministic",
+      "extensions": {},
+      "id": "ev-notion-verified-pilot-20261212",
+      "observedAt": "2026-12-13T00:19:51.276Z",
+      "source": "Merged Notion implementation and verification",
+      "sourceRef": "https://github.com/ari-franklin/RMP/blob/63a9efaa1faddd9c3dd58f800e7a7bea104e05be/plans/005-notion-read-only/verification.md",
+      "summary": "The owner verified six links and mappings among 279 accessible rows. Both expected suggestions appeared with zero false or missed suggestions. Repeat, offline and disconnect checks passed on desktop."
+    },
+    {
+      "class": "strategic",
+      "extensions": {},
+      "id": "ev-notion-delivery-accepted-20261212",
+      "observedAt": "2026-12-13T00:19:51.276Z",
+      "source": "Roadmap owner confirmation in this session",
+      "sourceRef": "https://github.com/ari-franklin/RMP/blob/63a9efaa1faddd9c3dd58f800e7a7bea104e05be/plans/005-notion-read-only/verification.md",
+      "summary": "The owner accepted delivery on desktop and live evidence and moved Codex browser checks to follow-up. Release sign-off remains separate."
     }
   ],
   "extensions": {
+    "rmp/decision": {
+      "audience": "People and agents maintaining RMP",
+      "decision": "Which bet should we test next?",
+      "decisions": [
+        {
+          "area": "product",
+          "choice": "Keep RMP focused on outcomes and the bets behind them.",
+          "reason": "People and agents need a shared history and a way to decide what comes next. Individual tasks stay in the tools used to deliver them."
+        },
+        {
+          "area": "design",
+          "choice": "Use Now, Near and Next for outcome priorities.",
+          "reason": "The release plan connects active bets and milestones to their outcomes. Work history records status changes separately from directional decisions."
+        },
+        {
+          "area": "product",
+          "choice": "Prove the local workflow before investing in hosted editing.",
+          "reason": "Finish the Notion pilot, simplify upgrades, clarify statuses, connect GitHub releases and deployments, then let people start work from an outcome."
+        },
+        {
+          "area": "product",
+          "choice": "Make Notion an optional read-only source for any RMP repository.",
+          "reason": "Each team should be able to use its own workflow. Blogging is an example, not a required setup."
+        }
+      ],
+      "horizon": "Now / Near / Next"
+    },
     "rmp/strategy": {
-      "anchor": "Grow RMP from a reliable repository-local protocol into connected, collaborative roadmap infrastructure without creating a second source of truth.",
+      "anchor": "People and agents share one record of what changed, what is underway, and what to do next. The roadmap connects work to outcomes and explains the decisions behind it.",
       "assumptions": [
         "Repositories remain the canonical owner of roadmap state.",
         "Provider integrations can preserve provenance without storing credentials in roadmap files."
       ],
-      "baseline": "The offline-first toolkit and visual roadmap are shipped; live provider evidence, collaboration, portfolio aggregation, and verifiable cross-machine changes remain unvalidated.",
+      "baseline": "RMP works locally. The existing calendar integration is one example. A general read-only Notion source still needs implementation and a real-data comparison.",
+      "betOrder": [
+        "del-notion-content-sync",
+        "del-safe-updates",
+        "del-cross-view-status-semantics",
+        "del-github-release-deployment-sync",
+        "del-start-workflow"
+      ],
       "deferrals": [
+        "Revisit hosted editing after people and agents can reliably share roadmaps across existing repositories.",
         "Provider writeback remains blocked until connected evidence and verifiable history are proven."
       ],
       "nextActions": [
-        "Finish N5 actual Blogging visual acceptance. NS security controls follow, then N6 authenticated pilot before GitHub release/deployment integration.",
-        "Define status vocabulary, visual treatment, filters, and valid transitions for every roadmap view."
+        "Build an optional Notion connection, then compare its results with a user-selected source. Verify that failed refreshes keep the last good roadmap available.",
+        "Test upgrades on a shared portfolio and a separately configured child roadmap."
       ],
       "openQuestions": [
         "Which collaboration jobs genuinely require a hosted service?"
@@ -204,8 +292,16 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Keep roadmap evidence current across tools and repositories without manual corrections. Now: Notion Blogging workflow with a two-post Now queue and safe refresh. Later: GitHub team release/deployment status. Delivery milestones track the work; provider delivery does not by itself prove outcome success.",
+      "description": "People and agents can see what changed in their tools without copying updates by hand. Start with an optional read-only Notion source. Check the results against real data before relying on them.",
       "extensions": {
+        "rmp/quality": {
+          "confidenceBasis": "The existing reader and calendar tests cover collection and presentation. A general connection still needs live verification.",
+          "evidenceIds": [
+            "ev-notion-n5-implementation-20261025"
+          ],
+          "priorityRationale": "A reusable source connection is the first test of whether RMP can reduce manual updates across projects.",
+          "validationQuestion": "Can a team connect its own source with zero false changes and retain the last good view during an outage?"
+        },
         "rmp/strategy": {
           "anchor": "Connect roadmap evidence without creating a second source of truth"
         }
@@ -225,13 +321,13 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Teams can review, propose, and coordinate roadmap changes across people and agents without creating divergent state, bypassing approvals, or losing provenance.",
+      "description": "People and agents should understand who changed the roadmap and why. Test the local workflow across projects before pursuing hosted editing.",
       "extensions": {
         "rmp/strategy": {
           "anchor": "Scale collaboration while preserving verifiable roadmap history"
         }
       },
-      "horizon": "next",
+      "horizon": "later",
       "id": "out-trustworthy-collaboration",
       "kind": "outcome",
       "measurements": [],
@@ -246,7 +342,7 @@
     {
       "commitment": "committed",
       "confidence": "high",
-      "description": "Canonical state, evidence reconciliation, transactional writes, CLI workflows, and synchronized Markdown and HTML views.",
+      "description": "The core RMP tools are built. You can keep a roadmap in a project folder, update it from recorded work, and view it as a web page or Markdown document. It works offline and keeps a history of accepted status changes.",
       "extensions": {
         "rmp/phase": {
           "label": "MVP baseline",
@@ -262,7 +358,7 @@
     {
       "commitment": "committed",
       "confidence": "high",
-      "description": "Phases 0-5 are complete with executable tests, packaging, recovery semantics, and documentation.",
+      "description": "The first version passed its automated checks for installation, roadmap updates, saved files, and recovery after interrupted writes. The package and its usage instructions are available.",
       "extensions": {
         "rmp/phase": {
           "evidence": "plans/001-roadmap-maintenance-protocol/plan.md",
@@ -278,6 +374,7 @@
     {
       "commitment": "committed",
       "confidence": "high",
+      "description": "Released the shared roadmap file format, validation rules, and maintenance instructions that the rest of RMP builds on.",
       "extensions": {
         "rmp/phase": {
           "commit": "d2cab94",
@@ -300,19 +397,32 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Provider program: first prove Blogging’s Notion workflow, then scope GitHub release/deployment tracking for the team. Separate provider delivery items expose their milestones; no provider implementation is complete.",
+      "description": "Teams can now review read-only Notion evidence. Verify the embedded browser experience and design setup for the GitHub release and deployment pilot.",
       "extensions": {
         "rmp/implementation": {
-          "buildGate": "Notion MVP planned; GitHub team release/deployment connector remains a later scoped implementation.",
-          "decisionSource": "User-confirmed Notion MVP and GitHub team release/deployment scope, 2026-10-19",
+          "buildGate": "Verify the generic connection against real data with zero false changes.",
+          "decisionSource": "Product direction confirmed 2026-12-12",
+          "evidenceIds": [
+            "ev-integration-setup-20261212"
+          ],
           "githubCandidatePlan": "plans/002-github-provider-sync/plan.md",
-          "plan": "plans/003-notion-content-sync/plan.md",
+          "integrationSetupDesign": "plans/002-github-provider-sync/integration-setup.md",
+          "plan": "plans/005-notion-read-only/plan.md",
+          "previousPlan": "plans/003-notion-content-sync/plan.md",
           "referenceProvider": "notion",
-          "scope": "Read-only Blogging Posts workflow, refresh on view/sync, max-two Now queue, stale-data fallback."
+          "scope": "Optional read-only Notion connection with local credentials, visible freshness and last-good fallback."
         },
         "rmp/phase": {
           "number": 6,
           "validationQuestion": "Can RMP synchronize one live provider without storing credentials or weakening offline operation?"
+        },
+        "rmp/quality": {
+          "confidenceBasis": "The installed Notion pilot matched six independently reviewed links. Codex browser checks and the GitHub team pilot remain open.",
+          "evidenceIds": [
+            "ev-notion-n5-implementation-20261025"
+          ],
+          "priorityRationale": "A reusable source connection is the first test of whether RMP can reduce manual updates across projects.",
+          "validationQuestion": "Can a team connect its own source with zero false changes and retain the last good view during an outage?"
         }
       },
       "horizon": "now",
@@ -324,6 +434,7 @@
     {
       "commitment": "planned",
       "confidence": "medium",
+      "description": "Verify that each change can be traced to a real source row. An incomplete read must leave the last good roadmap intact and show how recent it is.",
       "extensions": {
         "rmp/phase": {
           "gate": "Reference connector",
@@ -339,6 +450,7 @@
     {
       "commitment": "planned",
       "confidence": "medium",
+      "description": "Make the first live tool connection available for trial use after it passes the reliability and security checks. The Notion pilot must succeed before this preview is ready.",
       "extensions": {
         "rmp/phase": {
           "number": 6
@@ -357,7 +469,7 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Define how status is interpreted, displayed, filtered, and changed in Outcomes, Delivery, Releases, Dependencies, and Evidence so each view communicates the state appropriate to its purpose.",
+      "description": "Let each repository configure the labels and filters its views need. Keep priority changes separate from changes to delivery or release status. Check that saved settings survive sync and upgrades.",
       "extensions": {
         "rmp/phase": {
           "label": "Visualization refinement",
@@ -369,12 +481,12 @@
       "id": "del-cross-view-status-semantics",
       "kind": "deliverable",
       "status": "proposed",
-      "title": "Cross-view status semantics and controls"
+      "title": "Match status labels and filters to each view"
     },
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Document and validate the vocabulary, visual treatment, filters, empty states, and proposed transitions for each view.",
+      "description": "Check that every view uses clear labels, filters, and rules for changing status. Include examples of work that is planned, underway, finished, or blocked, and show what an empty view looks like.",
       "extensions": {
         "rmp/phase": {
           "gate": "View-specific status model",
@@ -390,14 +502,17 @@
     {
       "commitment": "exploratory",
       "confidence": "low",
-      "description": "Explore shared review, concurrent participation, and conflict handling while preserving the repository as the authoritative record.",
+      "description": "Explore a shared version of RMP where several people can review and edit a roadmap. Resolve conflicting edits while keeping the project’s saved roadmap as the agreed record.",
       "extensions": {
         "rmp/phase": {
           "number": 7,
           "validationQuestion": "Which collaboration jobs require hosting, and which should remain repository-native?"
+        },
+        "rmp/planning": {
+          "addedAt": "2026-09-26T13:54:06-05:00"
         }
       },
-      "horizon": "next",
+      "horizon": "later",
       "id": "del-phase-07-hosted-collaboration",
       "kind": "deliverable",
       "status": "proposed",
@@ -406,13 +521,14 @@
     {
       "commitment": "exploratory",
       "confidence": "low",
+      "description": "Test shared editing with several people. Confirm that competing changes can be reviewed and resolved without losing edits or leaving people with different versions of the roadmap.",
       "extensions": {
         "rmp/phase": {
           "gate": "Collaboration pilot",
           "number": 7
         }
       },
-      "horizon": "next",
+      "horizon": "later",
       "id": "mil-phase-07-collaboration-pilot",
       "kind": "milestone",
       "status": "proposed",
@@ -421,6 +537,7 @@
     {
       "commitment": "exploratory",
       "confidence": "low",
+      "description": "Offer shared roadmap review and editing for trial use after the multi-user pilot succeeds.",
       "extensions": {
         "rmp/phase": {
           "number": 7
@@ -439,11 +556,14 @@
     {
       "commitment": "exploratory",
       "confidence": "low",
-      "description": "Create a read model that rolls up outcomes, dependencies, confidence, and risk across repositories without replacing local canonical roadmaps.",
+      "description": "Show several project roadmaps together so you can compare priorities, dependencies, and risks. Each project keeps its own roadmap; the combined view summarizes them.",
       "extensions": {
         "rmp/phase": {
           "number": 8,
           "validationQuestion": "What is the smallest shared contract that supports portfolio decisions without flattening repository context?"
+        },
+        "rmp/planning": {
+          "addedAt": "2026-09-26T13:54:06-05:00"
         }
       },
       "horizon": "later",
@@ -455,6 +575,7 @@
     {
       "commitment": "exploratory",
       "confidence": "low",
+      "description": "Combine three project roadmaps and verify that items remain distinct, links still point to the right work, and each project retains control of its own roadmap.",
       "extensions": {
         "rmp/phase": {
           "gate": "Portfolio contract",
@@ -470,6 +591,7 @@
     {
       "commitment": "exploratory",
       "confidence": "low",
+      "description": "Offer a combined view of multiple project roadmaps after the three-project test succeeds.",
       "extensions": {
         "rmp/phase": {
           "number": 8
@@ -488,11 +610,14 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Define integrity guarantees for roadmap transitions so receipts can be verified across machines, providers, and collaborative workflows.",
+      "description": "Make it possible to check that a recorded roadmap change is authentic and has not been altered. This matters when change history is shared across computers, tools, or teams.",
       "extensions": {
         "rmp/phase": {
           "number": 9,
           "validationQuestion": "Which threat model justifies signatures, and how should key ownership work?"
+        },
+        "rmp/planning": {
+          "addedAt": "2026-09-26T13:54:06-05:00"
         }
       },
       "horizon": "next",
@@ -504,6 +629,7 @@
     {
       "commitment": "planned",
       "confidence": "medium",
+      "description": "Agree which kinds of tampering RMP must detect and how another computer will verify a recorded change. Review those rules before building the verification feature.",
       "extensions": {
         "rmp/phase": {
           "gate": "Integrity contract",
@@ -519,6 +645,7 @@
     {
       "commitment": "planned",
       "confidence": "medium",
+      "description": "Offer a way to verify the authenticity of roadmap change history after the verification rules and implementation have been tested.",
       "extensions": {
         "rmp/phase": {
           "number": 9
@@ -537,7 +664,7 @@
     {
       "commitment": "exploratory",
       "confidence": "low",
-      "description": "Allow reviewed roadmap transitions to update external planning providers with explicit authority, idempotency, auditability, and rollback behavior.",
+      "description": "Eventually let an approved change in RMP update the original planning tool too. Repeated attempts must not create duplicate updates, and changes need a clear history and recovery path. This work is blocked until the required safeguards are ready.",
       "extensions": {
         "rmp/phase": {
           "blockedBy": [
@@ -546,6 +673,9 @@
           ],
           "number": 10,
           "validationQuestion": "Which provider mutations are reversible and safe enough for RMP to perform?"
+        },
+        "rmp/planning": {
+          "addedAt": "2026-09-26T13:54:06-05:00"
         }
       },
       "horizon": "later",
@@ -557,6 +687,7 @@
     {
       "commitment": "exploratory",
       "confidence": "low",
+      "description": "Prove that RMP can send an approved update to one external tool, retry it without creating duplicates, and recover safely if something goes wrong. This test remains blocked with the writeback work.",
       "extensions": {
         "rmp/phase": {
           "gate": "Safe mutation",
@@ -572,6 +703,7 @@
     {
       "commitment": "exploratory",
       "confidence": "low",
+      "description": "Offer updates in both directions between RMP and an external tool only after approval, duplicate prevention, and recovery have been tested. This release is currently blocked.",
       "extensions": {
         "rmp/phase": {
           "number": 10
@@ -590,13 +722,13 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Now, Next, Later for outcomes, none for delivery, etc",
+      "description": "Now, Near and Next show priority. Delivery shows progress. Releases distinguish a forecast from what actually shipped. Each view needs filters that match its labels.",
       "extensions": {
         "rmp/workflow": {
           "artifacts": []
         }
       },
-      "horizon": "now",
+      "horizon": "next",
       "id": "out-browser-muir334r",
       "kind": "outcome",
       "measurements": [],
@@ -606,18 +738,18 @@
         "unit": "target"
       },
       "status": "proposed",
-      "title": "Statuses are contextual to the view one is looking at"
+      "title": "People can tell what each status means"
     },
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "From an outcome card, users can begin the next appropriate design, planning, or build workflow. RMP derives the available action from verified project artifacts and hands the outcome’s context to the configured agent workflow.This can be configured on RMP initialization and buttons can be active based on tags. For example:no tag = start designdesigned = start planplanned = start build",
+      "description": "Start the next step directly from an outcome card: explore the idea, create a plan, or begin building. RMP should offer the appropriate action based on the design and planning work already saved, and pass the outcome’s context to your chosen assistant. This is a planned feature.",
       "extensions": {
         "rmp/workflow": {
           "artifacts": []
         }
       },
-      "horizon": "next",
+      "horizon": "later",
       "id": "out-browser-muir699h",
       "kind": "outcome",
       "measurements": [],
@@ -632,34 +764,48 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "N1–N4 complete. N5 implemented and automated checks pass; actual Blogging visual acceptance pending. NS security controls and N6 authenticated pilot remain.",
+      "description": "Teams can link Notion rows to roadmap items, review suggested status changes and keep the last good view offline. The connection reads Notion without editing it.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
-            "ev-provider-sequencing-20261019"
+            "ev-provider-sequencing-20261019",
+            "ev-notion-isolation-audit-20261212",
+            "ev-notion-verified-pilot-20261212",
+            "ev-notion-delivery-accepted-20261212"
           ],
           "phases": [
-            "N1",
-            "N2",
-            "N3",
-            "N4",
-            "N5",
-            "NS",
-            "N6"
+            "1A",
+            "1B",
+            "1C",
+            "2A",
+            "2B",
+            "3",
+            "4"
           ],
-          "plan": "plans/003-notion-content-sync/plan.md"
+          "plan": "plans/005-notion-read-only/plan.md",
+          "previousPlan": "plans/003-notion-content-sync/plan.md"
+        },
+        "rmp/quality": {
+          "confidenceBasis": "All nine desktop scenarios passed. The owner verified the six-row pilot. Embedded-browser acceptance is tracked separately.",
+          "evidenceIds": [
+            "ev-notion-n5-implementation-20261025",
+            "ev-notion-isolation-audit-20261212",
+            "ev-notion-verified-pilot-20261212"
+          ],
+          "priorityRationale": "A reusable source connection is the first test of whether RMP can reduce manual updates across projects.",
+          "validationQuestion": "Can a team connect its own source with zero false changes and retain the last good view during an outage?"
         }
       },
       "horizon": "now",
       "id": "del-notion-content-sync",
       "kind": "deliverable",
-      "status": "active",
-      "title": "Notion MVP: Keep Blogging’s editorial roadmap current"
+      "status": "completed",
+      "title": "Connect an optional read-only Notion source"
     },
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Validate source contracts and show migration changes before cutover.",
+      "description": "Built a preview of the switch to Notion synchronization so you can check the changes before applying them. It preserves post identities, your selected Now posts, and existing editorial groupings.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
@@ -680,7 +826,7 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Bound pagination, retries and timeouts; validate source schema and keep credentials out of artifacts.",
+      "description": "Built and tested the reader that collects a complete set of Notion posts. It limits how long requests and retries can run, checks that the expected fields exist, and keeps access tokens out of saved roadmap files.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
@@ -701,7 +847,7 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Apply stable post identity, status mapping, provenance and append-only history without claiming outcome success.",
+      "description": "Built and tested the rules that turn Notion post statuses into roadmap updates. They keep at most two selected drafts in Now, preserve links to existing posts and themes, and record why each accepted status change happened.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
@@ -722,7 +868,7 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Commit complete updates with conflict protection; failed refreshes retain accepted source data.",
+      "description": "Built and tested safe refreshes. Successful refreshes save the related files together; failed refreshes keep the last good data and show a warning. Protection against overlapping edits helps prevent one save from overwriting another.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
@@ -743,7 +889,7 @@
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Presentation-preserving sync/render/save and Blogging wrapper implemented and automatically verified. Actual Blogging visual acceptance pending because browser policy blocked local-file inspection.",
+      "description": "Themes, Posts and Published passed the visual check. The corrected filter matches the editorial columns and restores the last selection on reload.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
@@ -758,60 +904,67 @@
       "horizon": "next",
       "id": "mil-notion-n5",
       "kind": "milestone",
-      "status": "active",
+      "status": "completed",
       "title": "N5: Preserve Blogging views on every sync and save"
     },
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Security and vulnerability management run alongside implementation; new modules meet all coverage gates.",
+      "description": "Credential checks keep tokens out of saved outputs. Automated audits check dependencies on pull requests and on a schedule.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
-            "ev-provider-sequencing-20261019"
+            "ev-provider-sequencing-20261019",
+            "ev-notion-isolation-audit-20261212"
           ],
           "phases": [
-            "NS"
+            "1A",
+            "1B"
           ],
-          "plan": "plans/003-notion-content-sync/plan.md"
+          "plan": "plans/005-notion-read-only/plan.md",
+          "previousPlan": "plans/003-notion-content-sync/plan.md"
         }
       },
       "horizon": "next",
       "id": "mil-notion-ns",
       "kind": "milestone",
-      "status": "proposed",
+      "status": "completed",
       "title": "NS: Verify credential safety and ongoing dependency checks"
     },
     {
       "commitment": "planned",
       "confidence": "medium",
-      "description": "Authenticated pilot matches reviewed live rows with no manual copying or false transitions.",
+      "description": "The owner verified the linked rows and both expected suggestions. Repeating the refresh created no duplicates, and offline use preserved the last successful view.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
-            "ev-provider-sequencing-20261019"
+            "ev-provider-sequencing-20261019",
+            "ev-notion-verified-pilot-20261212"
           ],
           "phases": [
-            "N6"
+            "4"
           ],
-          "plan": "plans/003-notion-content-sync/plan.md"
+          "plan": "plans/005-notion-read-only/plan.md",
+          "previousPlan": "plans/003-notion-content-sync/plan.md"
         }
       },
       "horizon": "next",
       "id": "mil-notion-n6",
       "kind": "milestone",
-      "status": "proposed",
-      "title": "N6: Validate the live Blogging workflow before cutover"
+      "status": "completed",
+      "title": "Compare the Notion connection with real data"
     },
     {
       "commitment": "planned",
       "confidence": "low",
-      "description": "Follow the Notion pilot with a team-focused connector. Re-scope the earlier PR/issue candidate plan around release and deployment evidence before implementation. No team pilot has been selected.",
+      "description": "Choose integrations during installation or add them later. Preview which GitHub releases and deployments will appear on the roadmap. Show where work shipped and keep outcome success a separate decision.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
-            "ev-provider-sequencing-20261019"
+            "ev-provider-sequencing-20261019",
+            "ev-integration-setup-20261212"
           ],
+          "integrationSetupDesign": "plans/002-github-provider-sync/integration-setup.md",
           "phases": [
             "scope",
             "pilot"
@@ -819,21 +972,23 @@
           "plan": "plans/002-github-provider-sync/plan.md"
         }
       },
-      "horizon": "later",
+      "horizon": "next",
       "id": "del-github-release-deployment-sync",
       "kind": "deliverable",
       "status": "proposed",
-      "title": "GitHub: Keep team release and deployment status current"
+      "title": "Connect GitHub releases and deployments"
     },
     {
       "commitment": "planned",
       "confidence": "low",
-      "description": "Agree supported evidence, source authority, release/environment identity and acceptance criteria; replace the earlier PR-first scope.",
+      "description": "Design setup for new and existing users before building the GitHub connection. Choose a team repository, map releases and deployment environments, and agree how to verify the preview.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
-            "ev-provider-sequencing-20261019"
+            "ev-provider-sequencing-20261019",
+            "ev-integration-setup-20261212"
           ],
+          "integrationSetupDesign": "plans/002-github-provider-sync/integration-setup.md",
           "phases": [
             "scope"
           ],
@@ -849,12 +1004,14 @@
     {
       "commitment": "planned",
       "confidence": "low",
-      "description": "Demonstrate current release/deployment status with provenance and failure handling; implementation details remain to be planned.",
+      "description": "Have a team connect GitHub, preview changes and verify releases and deployments against source links. Check that they can change settings without reinstalling and keep the last good view when a refresh fails.",
       "extensions": {
         "rmp/implementation": {
           "evidenceIds": [
-            "ev-provider-sequencing-20261019"
+            "ev-provider-sequencing-20261019",
+            "ev-integration-setup-20261212"
           ],
+          "integrationSetupDesign": "plans/002-github-provider-sync/integration-setup.md",
           "phases": [
             "pilot"
           ],
@@ -883,6 +1040,64 @@
       "kind": "deliverable",
       "status": "completed",
       "title": "Roadmaps expose decision gaps and upgrade guidance safely"
+    },
+    {
+      "commitment": "planned",
+      "confidence": "medium",
+      "description": "A repository keeps its views, history and local instructions through an upgrade. The first check will compare a parent roadmap and its independently configured child before and after updating. We have no baseline yet.",
+      "extensions": {},
+      "horizon": "next",
+      "id": "out-upgrades-preserve-work",
+      "kind": "outcome",
+      "measurements": [],
+      "signal": {
+        "metric": "Pilot upgrades requiring no manual repairs",
+        "target": 100,
+        "unit": "%"
+      },
+      "status": "proposed",
+      "title": "Teams can update RMP without rebuilding their setup"
+    },
+    {
+      "commitment": "planned",
+      "confidence": "medium",
+      "description": "Preview changes with npx rmp update --dry-run. Update the package and guidance, keep local settings and history, and regenerate the affected views. Test a shared installation with independent child roadmaps.",
+      "extensions": {},
+      "horizon": "next",
+      "id": "del-safe-updates",
+      "kind": "deliverable",
+      "status": "proposed",
+      "title": "Update RMP with one command"
+    },
+    {
+      "commitment": "planned",
+      "confidence": "medium",
+      "description": "Offer discovery, planning or implementation from the outcome card. Pass the chosen agent the outcome, decisions and existing work so it can continue where the team left off.",
+      "extensions": {},
+      "horizon": "next",
+      "id": "del-start-workflow",
+      "kind": "deliverable",
+      "status": "proposed",
+      "title": "Start a workflow from an outcome"
+    },
+    {
+      "commitment": "planned",
+      "confidence": "medium",
+      "description": "Run all nine Notion acceptance scenarios in Codex from a workspace without a symlink. Record each result before release sign-off.",
+      "extensions": {
+        "rmp/implementation": {
+          "evidenceIds": [
+            "ev-notion-delivery-accepted-20261212",
+            "ev-notion-verified-pilot-20261212"
+          ],
+          "plan": "plans/005-notion-read-only/plan.md"
+        }
+      },
+      "horizon": "next",
+      "id": "mil-notion-codex-browser",
+      "kind": "milestone",
+      "status": "proposed",
+      "title": "Verify Notion in the Codex browser"
     }
   ],
   "recommendations": [],
@@ -1144,9 +1359,32 @@
       "from": "del-roadmap-decision-quality",
       "to": "out-trustworthy-collaboration",
       "type": "supports"
+    },
+    {
+      "expectedImpact": "Teams can adopt a new version without recreating their local setup.",
+      "from": "del-safe-updates",
+      "to": "out-upgrades-preserve-work",
+      "type": "supports"
+    },
+    {
+      "expectedImpact": "Readers can distinguish priority, progress and release readiness.",
+      "from": "del-cross-view-status-semantics",
+      "to": "out-browser-muir334r",
+      "type": "supports"
+    },
+    {
+      "expectedImpact": "People can start the next step without rebuilding context in another tool.",
+      "from": "del-start-workflow",
+      "to": "out-browser-muir699h",
+      "type": "supports"
+    },
+    {
+      "from": "mil-notion-codex-browser",
+      "to": "del-phase-06-provider-sync",
+      "type": "delivers"
     }
   ],
-  "revision": 26,
+  "revision": 38,
   "schemaVersion": "1.0.0",
   "title": "RMP Roadmap"
 }

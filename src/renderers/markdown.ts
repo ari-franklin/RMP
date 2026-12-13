@@ -7,6 +7,7 @@ import {
   workSummary,
   notionReviews,
   releasePlan,
+  releaseStatus,
   horizonLabels,
   directionalDecisions,
   outcomeDetails,
@@ -17,6 +18,11 @@ import {
 function itemLine(item: ProjectedItem): string {
   const schedule = item.scheduleLabel === undefined ? '' : `; ${item.scheduleLabel}`;
   return `- **${item.title}** (${item.status}; ${item.confidence} confidence${schedule})`;
+}
+
+function releaseLine(item: ProjectedItem): string {
+  const details = [releaseStatus(item), `${item.confidence} confidence`, item.scheduleLabel];
+  return `- **${item.title}** (${details.filter(Boolean).join('; ')})`;
 }
 
 function section(title: string, items: ProjectedItem[], empty: string): string[] {
@@ -35,8 +41,9 @@ export function renderMarkdown(
     typeof decision[key] === 'string' ? [`- ${key}: ${decision[key]}`] : [],
   );
   const findings = [...assessRoadmap(roadmap), ...(portfolio?.findings ?? [])];
-  const { groups, changes } = workSummary(model, roadmap, history);
-  const plan = releasePlan(model, roadmap);
+  const summary = workSummary(model, roadmap, history);
+  const { groups, changes } = summary;
+  const plan = releasePlan(model, roadmap, summary);
   const decisions = directionalDecisions(roadmap);
   const strategy = roadmap.extensions.strategy ?? roadmap.extensions['rmp/strategy'];
   const assumptions = Array.isArray(strategy?.assumptions)
@@ -120,19 +127,37 @@ export function renderMarkdown(
           }),
           '',
         ]),
-    '## Release plan',
+    '## Bets and releases',
     '',
+    ...(plan.upcoming.length
+      ? [
+          '### Upcoming bets',
+          '',
+          ...plan.upcoming.flatMap(({ bet, rank, outcomes }) => [
+            `- **${rank === null ? 'Unranked' : String(rank)} · ${bet.title}**${bet.status === 'blocked' ? ' (blocked)' : ''}${bet.scheduleLabel ? ' · ' + bet.scheduleLabel : ''}`,
+            ...(outcomes.length
+              ? outcomes.map((o) => '  - Outcome: ' + o.title)
+              : ['  - No linked outcome']),
+          ]),
+          '',
+        ]
+      : []),
+    ...(plan.active.length ? ['### In progress', ''] : []),
     ...plan.active.flatMap(({ bet, outcomes, checkpoints }) => [
-      itemLine(bet),
+      releaseLine(bet),
       ...outcomes.map((o) => '  - Outcome: ' + o.title),
-      ...checkpoints.map((m) => '  ' + itemLine(m)),
+      ...checkpoints.map((m) => '  ' + releaseLine(m)),
     ]),
-    ...plan.releases.flatMap(({ release, outcomes, bets, checkpoints }) => [
-      itemLine(release),
+    ...(plan.releases.length ? ['', '### Release history', ''] : []),
+    ...plan.releases.flatMap(({ release, published, outcomes, bets, checkpoints }) => [
+      `- **${release.title}** · ${published ?? 'Date unknown'}`,
+      ...(release.description ? ['  - ' + release.description] : []),
       ...outcomes.map((o) => '  - Outcome: ' + o.title),
-      ...[...bets, ...checkpoints].map((m) => '  ' + itemLine(m)),
+      ...[...bets, ...checkpoints].map((m) => '  ' + releaseLine(m)),
     ]),
-    ...(plan.active.length || plan.releases.length ? [] : ['No active bets or releases.']),
+    ...(plan.upcoming.length || plan.active.length || plan.releases.length
+      ? []
+      : ['No open bets or past releases.']),
     '',
     ...(changes.length ? ['## Work history', '', ...changes.map((c) => '- ' + c), ''] : []),
     '## Recommendations',

@@ -16,6 +16,7 @@ import {
   notionReviews,
   measureLabel,
   releasePlan,
+  releaseStatus,
   horizonLabels,
   directionalDecisions,
   outcomeDetails,
@@ -326,13 +327,17 @@ function dashboard(items: ProjectedItem[]): string {
 }
 
 function gantt(plan: ReturnType<typeof releasePlan>): string {
-  const outcomeNames = (items: ProjectedItem[]) =>
+  const outcomeNames = (items: ProjectedItem[], separator = ' · ') =>
     items
       .map((o) => `<span data-outcome-ref="${escapeHtml(o.id)}">${escapeHtml(o.title)}</span>`)
-      .join(' · ') || '<span class="muted">No linked outcome</span>';
+      .join(separator) || '<span class="muted">No linked outcome</span>';
+  const statusSuffix = (item: ProjectedItem) => {
+    const label = releaseStatus(item);
+    return label ? ` · ${label}` : '';
+  };
   const summary = (items: ProjectedItem[]) =>
     items
-      .map((i) => `<div class="release-detail">${escapeHtml(i.title)} · ${i.status}</div>`)
+      .map((i) => `<div class="release-detail">${escapeHtml(i.title)}${statusSuffix(i)}</div>`)
       .join('');
   const groups = new Map<string, string[]>();
   for (const { bet, outcomes, checkpoints } of plan.active) {
@@ -346,33 +351,42 @@ function gantt(plan: ReturnType<typeof releasePlan>): string {
   const active = groups.size
     ? `<section class="active-bets"><h2>In progress</h2>${[...groups].map(([name, rows]) => `<section><h3>${name}</h3><div>${rows.join('')}</div></section>`).join('')}</section>`
     : '';
-  const dated = plan.releases
-    .filter(
-      ({ release }) =>
-        release.schedule?.date &&
-        release.schedule.precision === 'exact' &&
-        release.commitment === 'committed' &&
-        release.schedule.evidenceIds.length > 0,
+  const upcoming = plan.upcoming.length
+    ? `<section class="upcoming-bets"><h2>Upcoming bets</h2><ol>${plan.upcoming
+        .map(
+          ({ bet, rank, outcomes }) =>
+            `<li${rank === 1 && bet.status !== 'blocked' ? ' class="next-bet"' : ''} data-item data-status="${bet.status}" data-horizon="${bet.horizon}"><span class="bet-rank">${rank === null ? 'Unranked' : String(rank)}</span><div><strong>${escapeHtml(bet.title)}</strong>${bet.status === 'blocked' ? '<span class="bet-blocked">Blocked</span>' : ''}</div><div class="bet-outcomes">${outcomes.length ? `<span class="bet-label">${outcomes.length === 1 ? 'Outcome' : 'Outcomes'}</span>` : ''}${outcomeNames(outcomes, '<br>')}</div></li>`,
+        )
+        .join('')}</ol></section>`
+    : '';
+  const timeline = [true, false]
+    .map((dated) => {
+      const rows = plan.timeline
+        .filter((row) => Boolean(row.end) === dated)
+        .map(
+          ({ bet, end, outcomes }) =>
+            `<li data-item data-status="${bet.status}" data-horizon="${bet.horizon}">${end ? `<time datetime="${escapeHtml(end)}">${escapeHtml(end)}</time>` : ''}<div><strong>${escapeHtml(bet.title)}</strong>${statusSuffix(bet)}<div class="bet-outcomes">${outcomeNames(outcomes, '<br>')}</div></div></li>`,
+        )
+        .join('');
+      if (!rows) return '';
+      return `<section><h2>${dated ? 'Expected completion' : 'No expected end date'}</h2><ol>${rows}</ol></section>`;
+    })
+    .join('');
+  const bets = timeline
+    ? `<div class="bet-switch" role="group" aria-label="Bet view"><button type="button" aria-pressed="true" aria-controls="bet-priority">Priority</button><button type="button" aria-pressed="false" aria-controls="bet-timeline">Timeline</button></div><div id="bet-priority">${upcoming}${active}</div><section id="bet-timeline" class="bet-timeline" hidden>${timeline}</section>`
+    : '';
+  const history = plan.releases
+    .map(
+      ({ release, published, outcomes, bets: related, checkpoints }) =>
+        `<div class="timeline-row timeline-event" data-item data-status="${release.status}" data-horizon="${release.horizon}">${published ? `<time datetime="${escapeHtml(published)}">${escapeHtml(published)}</time>` : '<span class="muted">Date unknown</span>'}<span class="timeline-dot" aria-hidden="true"></span><div><strong>${escapeHtml(release.title)}</strong>${release.description ? `<div class="release-detail">${escapeHtml(release.description)}</div>` : ''}${outcomes.length ? `<div class="release-outcome">${outcomeNames(outcomes)}</div>` : ''}${summary([...related, ...checkpoints])}</div></div>`,
     )
-    .sort((a, b) => (a.release.schedule?.date ?? '').localeCompare(b.release.schedule?.date ?? ''));
-  const undated = plan.releases.filter((row) => !dated.includes(row));
-  const detail = ({ release, outcomes, bets, checkpoints }: (typeof plan.releases)[number]) =>
-    `<div><strong>${escapeHtml(release.title)}</strong> · ${release.status}<div class="release-outcome">${outcomeNames(outcomes)}</div>${summary([...bets, ...checkpoints])}</div>`;
-  const entries = dated
-    .map((row) => {
-      const item = row.release;
-      const date = escapeHtml(item.schedule?.date ?? '');
-      return `<div class="timeline-row timeline-event" data-item data-status="${item.status}" data-horizon="${item.horizon}"><time datetime="${date}">${date}</time><span class="timeline-dot" aria-hidden="true"></span>${detail(row)}</div>`;
-    })
     .join('');
-  const markers = undated
-    .map((row) => {
-      const item = row.release;
-      return `<div class="timeline-row timeline-undated" data-item data-status="${item.status}" data-horizon="${item.horizon}">${detail(row)}${item.scheduleLabel ? `<span class="timeline-marker">${escapeHtml(item.scheduleLabel)}</span>` : ''}</div>`;
-    })
-    .join('');
-  if (!entries && !markers) return active || '<p>No active bets or releases.</p>';
-  return `${active}<div class="pattern-gantt-release release-timeline">${entries ? `<section class="release-dated"><h3>Release dates <span>${String(dated.length)}</span></h3><div class="timeline">${entries}</div></section>` : ''}${markers ? `<section class="release-undated"><h3>Without a confirmed date <span>${String(undated.length)}</span></h3><div class="timeline">${markers}</div></section>` : ''}</div>`;
+  return (
+    bets +
+      (history
+        ? `<div class="release-timeline"><section class="release-dated"><h3>Release history <span>${String(plan.releases.length)}</span></h3><div class="timeline">${history}</div></section></div>`
+        : '') || '<p>No open bets or past releases.</p>'
+  );
 }
 
 function pattern(
@@ -431,7 +445,7 @@ function optionalListSection(title: string, values: string[]): string {
 }
 
 function styles(): string {
-  return `:root{--bg:#f4f6f8;--surface:#fff;--text:#17212b;--muted:#5a6875;--line:#cfd8df;--green:#13784d;--amber:#9a6400;--blue:#2f63ad;--red:#a33131;--soft-green:#e9f7f0;--soft-amber:#fff5df;--soft-blue:#edf3fc;--soft-red:#fbecec}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}main{padding:20px}.wrap{max-width:1480px;margin:auto}header{display:flex;align-items:end;justify-content:space-between;gap:24px;border-bottom:3px solid var(--text);padding:6px 0 14px}header h1{margin:0;font-size:2rem}h1,h2,h3,h4{line-height:1.2;letter-spacing:0}.metadata,.muted,.pattern-note,.item-id,.lane-count{color:var(--muted)}.metadata{margin:0;text-align:right;font-size:.9rem}.strategy-grid,.decision-grid,.evidence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.strategy-grid>div,.decision-grid>section{border-left:3px solid var(--line);padding-left:12px}.rendering-notes{margin:14px 0;color:var(--muted)}.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}.toolbar label{display:grid;gap:3px;font-size:.78rem;font-weight:700;color:var(--muted)}.toolbar button,.toolbar select,.tabs button{font:inherit}.toolbar button,.toolbar select{min-height:34px;border:1px solid #aebbc5;background:var(--surface);padding:5px 9px}.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}.tabs button{border:0;border-bottom:3px solid transparent;background:transparent;padding:9px 12px;white-space:nowrap}.tabs button[aria-selected="true"]{border-color:var(--blue);font-weight:800}.tabs button:focus-visible,.toolbar button:focus-visible,.toolbar select:focus-visible,summary:focus-visible{outline:3px solid #f0a929;outline-offset:2px}#roadmap-views{margin-top:16px}#roadmap-heading{font-size:1.1rem;margin:0}.tabpanel{padding:12px 0}.tabpanel>h3{position:absolute;left:-10000px}.tabpanel[hidden]{display:none}.board-scroll{overflow-x:auto;border:1px solid var(--line);background:var(--surface)}.roadmap-board{display:grid;grid-template-columns:180px repeat(3,minmax(280px,1fr));min-width:1040px}.board-corner,.board-column-head{position:sticky;top:0;z-index:2;background:#edf1f4;border-bottom:1px solid var(--line);padding:10px 12px;font-size:.78rem;font-weight:800;text-transform:uppercase}.board-column-head{display:flex;justify-content:space-between;border-left:1px solid var(--line)}.board-column-head span{color:var(--muted)}.board-row-label{background:#f7f9fa;border-top:1px solid var(--line);padding:14px 12px}.board-row-label strong,.board-row-label span{display:block}.board-row-label span{margin-top:4px;color:var(--muted);font-size:.78rem}.board-cell{display:grid;align-content:start;gap:8px;min-height:96px;border-top:1px solid var(--line);border-left:1px solid var(--line);padding:8px}.board-card{border:1px solid #b9c6cf;border-left:4px solid var(--amber);border-radius:5px;background:var(--soft-amber);padding:10px;box-shadow:0 1px 2px #17212b12;overflow-wrap:anywhere}.board-card.commitment-committed{border-left-color:var(--green);background:var(--soft-green)}.board-card.commitment-exploratory{border-left-color:var(--blue);border-left-style:dashed;background:var(--soft-blue)}.board-card.status-blocked{border-left-color:var(--red);background:var(--soft-red)}.board-card-top,.board-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px}.commitment-label{color:var(--muted);font-size:.67rem;font-weight:800;text-transform:uppercase}.board-card h4{margin:7px 0 5px;font-size:.92rem}.board-card p{margin:0 0 8px;color:#34424e;font-size:.79rem}.board-card footer{color:var(--muted);font-size:.7rem}.board-card code{font-size:.66rem}.horizon-grid,.portfolio-grid,.quarter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.lane-stack,.dashboard-rows,.delivery-stack{display:grid;gap:12px}.delivery-group{margin:0 0 16px}.delivery-group>h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:.78rem;text-transform:uppercase}.lane-count{font-size:.8rem;font-weight:600}.roadmap-card{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--amber);border-radius:7px;padding:14px;margin:10px 0;overflow-wrap:anywhere;break-inside:avoid}.commitment-committed{border-left-color:var(--green)}.commitment-exploratory{border-left-style:dashed;border-left-color:var(--blue)}.status-blocked{outline:2px solid var(--red)}.card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.card-heading h4{margin:0;min-width:0}.status-label,.badge{display:inline-flex;flex:0 0 auto;white-space:nowrap;border:1px solid currentColor;border-radius:999px;padding:2px 7px;font-size:.68rem;font-weight:800}.item-description{margin:.7rem 0}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--surface)}th,td{border:1px solid var(--line);padding:10px;text-align:left}.marker-path{border-left:3px solid var(--line);padding-left:24px}.tree [role="treeitem"]{margin-left:clamp(0px,4vw,48px)}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.metrics div{background:var(--surface);border:1px solid var(--line);padding:12px}.metrics dd{font-size:1.5rem;font-weight:800;margin:0}.timeline{display:grid;gap:10px}.timeline-row{display:grid;grid-template-columns:minmax(130px,1fr) 2fr;gap:10px;align-items:center}.timeline-bar,.timeline-marker{display:block;padding:8px;border:1px solid var(--green);background:#e8f5ee}.timeline-marker{border-style:dashed;border-color:var(--amber);background:#fff7df}.legend{display:flex;flex-wrap:wrap;gap:8px}.legend span{border:1px solid var(--line);padding:4px 8px}.evidence-entry{background:var(--surface);border:1px solid var(--line);padding:10px;margin:8px 0}.download-link{position:absolute;left:-10000px}section[aria-labelledby="strategy-frame"],section[aria-labelledby="decision-summary"],#evidence-risk{margin-top:28px;border-top:1px solid var(--line);padding-top:20px}@media (max-width:760px){main{padding:12px}header{display:block}header h1{font-size:1.55rem}.metadata{text-align:left;margin-top:6px}.strategy-grid,.decision-grid,.evidence-grid,.horizon-grid,.portfolio-grid,.quarter-grid,.metrics{grid-template-columns:1fr}.timeline-row{grid-template-columns:1fr}.tabs{scrollbar-width:thin}.board-scroll{overflow:visible}.roadmap-board{display:block;min-width:0}.board-corner,.board-column-head,.board-row-label{display:none}.board-cell{display:grid;min-height:0;border:0;border-top:1px solid var(--line);padding:12px}.board-cell:empty{display:none}.board-cell:not(:empty)::before{content:attr(data-label);display:block;margin-bottom:2px;color:var(--muted);font-size:.72rem;font-weight:800;text-transform:uppercase}}@media print{body{background:#fff}main{padding:0}.toolbar,.tabs{display:none}.tabpanel[hidden]{display:block}.roadmap-card,.board-card,.evidence-entry{box-shadow:none;break-inside:avoid}.tabpanel{page-break-before:auto}.board-scroll{overflow:visible}.roadmap-board{min-width:0;grid-template-columns:140px repeat(3,1fr)}}`;
+  return `:root{--bg:#f4f6f8;--surface:#fff;--text:#17212b;--muted:#5a6875;--line:#cfd8df;--green:#13784d;--amber:#9a6400;--blue:#2f63ad;--red:#a33131;--soft-green:#e9f7f0;--soft-amber:#fff5df;--soft-blue:#edf3fc;--soft-red:#fbecec}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}main{padding:20px}.wrap{max-width:1480px;margin:auto}header{display:flex;align-items:end;justify-content:space-between;gap:24px;border-bottom:3px solid var(--text);padding:6px 0 14px}h1,h2,h3,h4{line-height:1.2;letter-spacing:0}.muted,.pattern-note,.item-id,.lane-count{color:var(--muted)}.strategy-grid,.decision-grid,.evidence-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.strategy-grid>div,.decision-grid>section{border-left:3px solid var(--line);padding-left:12px}.rendering-notes{margin:14px 0;color:var(--muted)}.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}.toolbar label{display:grid;gap:3px;font-size:.78rem;font-weight:700;color:var(--muted)}.toolbar button,.toolbar select,.tabs button{font:inherit}.toolbar button,.toolbar select{min-height:34px;border:1px solid #aebbc5;background:var(--surface);padding:5px 9px}.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}.tabs button{border:0;border-bottom:3px solid transparent;background:transparent;padding:9px 12px;white-space:nowrap}.tabs button[aria-selected="true"]{border-color:var(--blue);font-weight:800}.tabs button:focus-visible,.toolbar button:focus-visible,.toolbar select:focus-visible,summary:focus-visible{outline:3px solid #f0a929;outline-offset:2px}#roadmap-views{margin-top:16px}#roadmap-heading{font-size:1.1rem;margin:0}.tabpanel{padding:12px 0}.tabpanel>h3{position:absolute;left:-10000px}.tabpanel[hidden]{display:none}.board-scroll{overflow-x:auto;border:1px solid var(--line);background:var(--surface)}.roadmap-board{display:grid;grid-template-columns:180px repeat(3,minmax(280px,1fr));min-width:1040px}.board-corner,.board-column-head{position:sticky;top:0;z-index:2;background:#edf1f4;border-bottom:1px solid var(--line);padding:10px 12px;font-size:.78rem;font-weight:800;text-transform:uppercase}.board-column-head{display:flex;justify-content:space-between;border-left:1px solid var(--line)}.board-column-head span{color:var(--muted)}.board-row-label{background:#f7f9fa;border-top:1px solid var(--line);padding:14px 12px}.board-row-label strong,.board-row-label span{display:block}.board-row-label span{margin-top:4px;color:var(--muted);font-size:.78rem}.board-cell{display:grid;align-content:start;gap:8px;min-height:96px;border-top:1px solid var(--line);border-left:1px solid var(--line);padding:8px}.board-card{border:1px solid #b9c6cf;border-left:4px solid var(--amber);border-radius:5px;background:var(--soft-amber);padding:10px;box-shadow:0 1px 2px #17212b12;overflow-wrap:anywhere}.board-card.commitment-committed{border-left-color:var(--green);background:var(--soft-green)}.board-card.commitment-exploratory{border-left-color:var(--blue);border-left-style:dashed;background:var(--soft-blue)}.board-card.status-blocked{border-left-color:var(--red);background:var(--soft-red)}.board-card-top,.board-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px}.commitment-label{color:var(--muted);font-size:.67rem;font-weight:800;text-transform:uppercase}.board-card h4{margin:7px 0 5px;font-size:.92rem}.board-card p{margin:0 0 8px;color:#34424e;font-size:.79rem}.board-card footer{color:var(--muted);font-size:.7rem}.board-card code{font-size:.66rem}.horizon-grid,.portfolio-grid,.quarter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.lane-stack,.dashboard-rows,.delivery-stack{display:grid;gap:12px}.delivery-group{margin:0 0 16px}.delivery-group>h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:.78rem;text-transform:uppercase}.lane-count{font-size:.8rem;font-weight:600}.roadmap-card{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--amber);border-radius:7px;padding:14px;margin:10px 0;overflow-wrap:anywhere;break-inside:avoid}.commitment-committed{border-left-color:var(--green)}.commitment-exploratory{border-left-style:dashed;border-left-color:var(--blue)}.status-blocked{outline:2px solid var(--red)}.card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.card-heading h4{margin:0;min-width:0}.status-label,.badge{display:inline-flex;flex:0 0 auto;white-space:nowrap;border:1px solid currentColor;border-radius:999px;padding:2px 7px;font-size:.68rem;font-weight:800}.item-description{margin:.7rem 0}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--surface)}th,td{border:1px solid var(--line);padding:10px;text-align:left}.marker-path{border-left:3px solid var(--line);padding-left:24px}.tree [role="treeitem"]{margin-left:clamp(0px,4vw,48px)}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.metrics div{background:var(--surface);border:1px solid var(--line);padding:12px}.metrics dd{font-size:1.5rem;font-weight:800;margin:0}.timeline{display:grid;gap:10px}.timeline-row{display:grid;grid-template-columns:minmax(130px,1fr) 2fr;gap:10px;align-items:center}.timeline-bar,.timeline-marker{display:block;padding:8px;border:1px solid var(--green);background:#e8f5ee}.timeline-marker{border-style:dashed;border-color:var(--amber);background:#fff7df}.legend{display:flex;flex-wrap:wrap;gap:8px}.legend span{border:1px solid var(--line);padding:4px 8px}.evidence-entry{background:var(--surface);border:1px solid var(--line);padding:10px;margin:8px 0}.download-link{position:absolute;left:-10000px}section[aria-labelledby="strategy-frame"],section[aria-labelledby="decision-summary"],#evidence-risk{margin-top:28px;border-top:1px solid var(--line);padding-top:20px}@media (max-width:760px){main{padding:12px}header{display:block}.strategy-grid,.decision-grid,.evidence-grid,.horizon-grid,.portfolio-grid,.quarter-grid,.metrics{grid-template-columns:1fr}.timeline-row{grid-template-columns:1fr}.tabs{scrollbar-width:thin}.board-scroll{overflow:visible}.roadmap-board{display:block;min-width:0}.board-corner,.board-column-head,.board-row-label{display:none}.board-cell{display:grid;min-height:0;border:0;border-top:1px solid var(--line);padding:12px}.board-cell:empty{display:none}.board-cell:not(:empty)::before{content:attr(data-label);display:block;margin-bottom:2px;color:var(--muted);font-size:.72rem;font-weight:800;text-transform:uppercase}}@media print{body{background:#fff}main{padding:0}.toolbar,.tabs{display:none}.tabpanel[hidden]{display:block}.roadmap-card,.board-card,.evidence-entry{box-shadow:none;break-inside:avoid}.tabpanel{page-break-before:auto}.board-scroll{overflow:visible}.roadmap-board{min-width:0;grid-template-columns:140px repeat(3,1fr)}}`;
 }
 
 function releaseTimelineStyles(): string {
@@ -439,15 +453,42 @@ function releaseTimelineStyles(): string {
 [data-outcome-ref] button{font:inherit;color:var(--blue);background:none;border:0;padding:0;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .board-card:focus{outline:2px solid var(--blue)}
 .active-bets>section:not(:has(article:not([hidden]))),.active-bets:not(:has(article:not([hidden]))),.release-timeline>section:not(:has(.timeline-row:not([hidden]))){display:none}
-.release-timeline .timeline-undated:not(:has(.timeline-marker)){grid-template-columns:1fr}
+.bet-switch{display:inline-flex;padding:3px;border-radius:8px;background:#eff3f7;gap:2px}
+.bet-switch button{font:inherit;font-size:13px;font-weight:550;color:var(--muted);border:0;border-radius:6px;background:transparent;padding:6px 14px;cursor:pointer}
+.bet-switch button[aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 1px 3px #0002}
+.bet-blocked{color:var(--amber);font-size:.8rem;margin-left:8px}
+.bet-timeline{max-width:1080px;margin-bottom:32px}
+.bet-timeline ol{list-style:none;margin:0;padding:0}
+.bet-timeline li{display:grid;grid-template-columns:minmax(90px,18%) 1fr;gap:18px;padding:14px 0;border-top:1px solid var(--line)}
+.bet-timeline li>div{border-left:2px solid var(--line);padding-left:16px}
+.bet-timeline time{font-size:.85rem;font-variant-numeric:tabular-nums}
+.bet-timeline time{color:var(--blue);font-weight:600}
+.bet-timeline li:has(time)>div{border-color:var(--blue)}
+.bet-timeline li:not(:has(time)){grid-template-columns:1fr}
+.bet-timeline section:not(:has(li:not([hidden]))){display:none}
+.upcoming-bets{max-width:1080px;margin-bottom:32px}
+.upcoming-bets:not(:has(li:not([hidden]))){display:none}
+.upcoming-bets ol{list-style:none;padding:0;margin:0}
+.upcoming-bets li{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1fr);align-items:center;gap:16px;padding:14px 12px;border-bottom:1px solid var(--line)}
+.upcoming-bets li:first-child{border-top:1px solid var(--line)}
+.bet-rank{font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.upcoming-bets .next-bet{background:#f1f7fe;border-left:3px solid var(--blue)}
+.next-bet .bet-rank{color:var(--blue);font-weight:700}
+.next-bet .bet-rank::after{content:" · Next"}
+.upcoming-bets strong{font-size:1rem;font-weight:600}
+.bet-outcomes{font-size:.875rem;line-height:1.45}
+.bet-label{display:block;font-size:.72rem;font-weight:600;color:var(--muted)}
+.bet-outcomes [data-outcome-ref] button{text-decoration:none}
+.bet-outcomes [data-outcome-ref] button:hover{text-decoration:underline}
+@media(max-width:760px){.upcoming-bets li{grid-template-columns:64px minmax(0,1fr);gap:5px 10px;padding:14px 4px}.bet-outcomes{grid-column:2}.bet-rank{align-self:start}}
 .active-bets{max-width:1080px;margin-bottom:28px}
 .active-bets>section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px;padding:16px 0;border-top:1px solid var(--line)}
 .active-bets article+article{margin-top:12px}
 .active-bets h3,.release-outcome{color:var(--blue);font-weight:550;font-size:.9rem}
 .release-detail{font-size:.86rem;color:var(--muted);margin-top:4px}
 @media(max-width:760px){.active-bets>section{grid-template-columns:1fr;gap:4px}}
-.release-timeline{display:grid;gap:30px;max-width:1080px}.release-dated>h3,.release-undated>h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;padding:0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}.release-dated>h3 span,.release-undated>h3 span{display:grid;place-items:center;min-width:24px;height:24px;border-radius:999px;background:rgba(18,24,22,.065)}.release-timeline .timeline{gap:0;padding:8px;border-radius:20px}.release-timeline .timeline-event{position:relative;grid-template-columns:108px 20px minmax(0,1fr);gap:12px;min-height:58px;padding:12px 14px;background:transparent;box-shadow:none}.timeline-event time{color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}.timeline-event strong{font-size:.9rem}.timeline-event::after{content:"";position:absolute;left:131px;top:35px;bottom:-23px;width:2px;background:var(--line)}.timeline-event:last-child::after{display:none}.timeline-dot{position:relative;z-index:1;width:11px;height:11px;border-radius:999px;background:var(--green);box-shadow:0 0 0 5px var(--soft-green)}.release-timeline .timeline-undated{grid-template-columns:minmax(180px,1fr) minmax(190px,.55fr)}
-@media(max-width:760px){.release-timeline .timeline-event{grid-template-columns:88px 16px minmax(0,1fr);gap:9px;padding:11px 8px}.timeline-event::after{left:103px}.timeline-event strong{font-size:.84rem}.release-timeline .timeline-undated{grid-template-columns:1fr}.release-timeline{gap:24px}}
+.release-timeline{display:grid;gap:30px;max-width:1080px}.release-dated>h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;padding:0 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}.release-dated>h3 span{display:grid;place-items:center;min-width:24px;height:24px;border-radius:999px;background:rgba(18,24,22,.065)}.release-timeline .timeline{gap:0;padding:8px;border-radius:20px}.release-timeline .timeline-event{position:relative;grid-template-columns:108px 20px minmax(0,1fr);gap:12px;min-height:58px;padding:12px 14px;background:transparent;box-shadow:none}.timeline-event time{color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}.timeline-event strong{font-size:.9rem}.timeline-event::after{content:"";position:absolute;left:131px;top:35px;bottom:-23px;width:2px;background:var(--line)}.timeline-event:last-child::after{display:none}.timeline-dot{position:relative;z-index:1;width:11px;height:11px;border-radius:999px;background:var(--green);box-shadow:0 0 0 5px var(--soft-green)}
+@media(max-width:760px){.release-timeline .timeline-event{grid-template-columns:88px 16px minmax(0,1fr);gap:9px;padding:11px 8px}.timeline-event::after{left:103px}.timeline-event strong{font-size:.84rem}.release-timeline{gap:24px}}
 `;
 }
 
@@ -465,10 +506,7 @@ function repositoryStyles(): string {
 body{font-family:"Geist",system-ui,sans-serif;font-size:15px;line-height:1.55;overflow-wrap:anywhere}
 main{padding:0 4vw 48px}
 .wrap{max-width:1280px}
-.wrap>header{display:flex;align-items:center;justify-content:start;gap:12px;padding:24px 0 12px;border:0}
-.wrap>header h1{order:-1;font-size:1.45rem;letter-spacing:-.025em}
-.wrap>header .muted{font:12px ui-monospace,monospace;padding:3px 7px;background:#eff3f7;border-radius:5px;margin:0}
-.metadata{margin-left:auto;font-size:.84rem}
+[data-source-health]+main{padding-top:8px}
 #roadmap-views{margin:0}
 .tabs{gap:16px;scroll-padding:8px}
 .tabs button{cursor:pointer;padding:13px 4px 11px;color:var(--muted);font-size:14px;font-weight:500}
@@ -513,8 +551,8 @@ summary{cursor:pointer;color:var(--blue);font-weight:550}
 .board-card.status-blocked,.roadmap-card.status-blocked{box-shadow:inset 3px 0 var(--red),var(--shadow)}
 .metrics{gap:14px}.metrics div{border:0;border-radius:18px;padding:20px;background:var(--surface);box-shadow:inset 0 0 0 1px rgba(18,24,22,.07),var(--shadow)}.metrics dd{font-size:2.25rem}.portfolio-grid,.quarter-grid{gap:18px}.portfolio-grid>.roadmap-card:nth-child(1){grid-column:span 2}.pattern-delivery-flow{display:grid;gap:16px;max-width:980px}.delivery-group{margin:0;padding:7px;border-radius:22px;background:rgba(18,24,22,.045);box-shadow:inset 0 0 0 1px rgba(18,24,22,.035)}.delivery-group>h3{padding:12px 13px 9px;margin:0;font-weight:750;letter-spacing:.12em}.delivery-stack{gap:7px}.delivery-stack .roadmap-card{margin:0}.table-wrap{overflow:auto;border-radius:20px;padding:6px;background:rgba(18,24,22,.045);box-shadow:inset 0 0 0 1px rgba(18,24,22,.04)}table{border:0;border-radius:15px;overflow:hidden;background:var(--surface)}th,td{border:0;padding:15px 18px;box-shadow:inset 0 -1px rgba(18,24,22,.07)}.marker-path{border:0;padding:4px 0 4px 38px;counter-reset:markers}.marker-path>li{position:relative;list-style:none}.marker-path>li::before{counter-increment:markers;content:counter(markers);position:absolute;left:-38px;top:10px;display:grid;place-items:center;width:25px;height:25px;border-radius:999px;background:var(--text);color:#fff;font-size:.68rem}.timeline{gap:7px;padding:7px;border-radius:22px;background:rgba(18,24,22,.045);box-shadow:inset 0 0 0 1px rgba(18,24,22,.035)}.timeline-row{grid-template-columns:minmax(170px,.8fr) 2.2fr;gap:14px;padding:12px;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px rgba(18,24,22,.065)}.timeline-bar,.timeline-marker{border:0;border-radius:999px;padding:10px 16px;background:var(--soft-green);box-shadow:inset 0 0 0 1px rgba(8,119,92,.17)}.timeline-marker{background:var(--soft-amber);box-shadow:inset 0 0 0 1px rgba(157,102,0,.18)}
 .reveal{opacity:0;transform:translateY(3px)}.reveal.is-visible{opacity:1;transform:translateY(0);transition:opacity 140ms var(--curve),transform 140ms var(--curve)}[hidden]{display:none!important}.board-card[draggable="true"],.roadmap-card[draggable="true"]{cursor:grab}.board-card.is-dragging,.roadmap-card.is-dragging{cursor:grabbing;opacity:.42;transform:scale(.98)}[data-drop-horizon].is-drop-target{box-shadow:inset 0 0 0 2px var(--green),0 14px 34px rgba(8,119,92,.12)}.toolbar .primary-save{background:var(--green);color:#fff;font-weight:750;box-shadow:none}.toolbar .primary-save:hover{background:#075f4a;color:#fff}.toolbar button:disabled{cursor:not-allowed;opacity:.42;transform:none}.save-status{align-self:center;color:var(--muted);font-size:.72rem}.workflow-label{display:inline-flex;border-radius:999px;background:var(--soft-green);padding:4px 9px;color:var(--green);font-size:.64rem;font-weight:800;text-transform:uppercase}.outcome-actions{display:flex;justify-content:flex-end;margin:-8px 0 12px}.outcome-actions button{border:0;border-radius:6px;background:var(--surface);padding:9px 13px;box-shadow:inset 0 0 0 1px var(--line);font:inherit;font-size:.78rem;font-weight:700}.board-card [contenteditable="true"]{border-radius:4px;outline:0}.board-card [contenteditable="true"]:focus{background:rgba(255,255,255,.8);box-shadow:0 0 0 2px #f0a929}.board-card [data-placeholder]:empty::before{content:attr(data-placeholder);color:var(--muted)}
-@media(max-width:920px){.wrap>header{flex-wrap:wrap}.metadata{width:100%;text-align:left}.horizon-grid{grid-template-columns:1fr}.horizon-grid>.lane{grid-column:auto}.strategy-grid,.decision-grid,.evidence-grid,.portfolio-grid,.quarter-grid,.metrics{grid-template-columns:1fr}.portfolio-grid>.roadmap-card:nth-child(1){grid-column:auto}}
-@media(max-width:760px){main{padding:20px 14px 38px}header{padding:10px 2px 24px}header h1{font-size:2.2rem}.toolbar{align-items:stretch}.toolbar label{display:grid}.toolbar label{flex:1 1 130px}.toolbar select{width:100%}.toolbar button{flex:1 1 auto}.tabs{width:100%;overflow-x:auto}.tabs button{padding:9px 12px}.tabpanel{padding-top:20px}.horizon-grid{gap:14px}.horizon-grid>.lane{padding:6px;border-radius:18px}.board-card,.roadmap-card{border-radius:13px;padding:14px}.board-card::before,.roadmap-card::before{border-radius:13px 0 0 13px}.strategy-grid>div,.decision-grid>section,.evidence-grid>section{padding:0}.timeline-row{grid-template-columns:1fr}.marker-path{padding-left:34px}}
+@media(max-width:920px){.horizon-grid{grid-template-columns:1fr}.horizon-grid>.lane{grid-column:auto}.strategy-grid,.decision-grid,.evidence-grid,.portfolio-grid,.quarter-grid,.metrics{grid-template-columns:1fr}.portfolio-grid>.roadmap-card:nth-child(1){grid-column:auto}}
+@media(max-width:760px){main{padding:20px 14px 38px}header{padding:10px 2px 24px}.toolbar{align-items:stretch}.toolbar label{display:grid}.toolbar label{flex:1 1 130px}.toolbar select{width:100%}.toolbar button{flex:1 1 auto}.tabs{width:100%;overflow-x:auto}.tabs button{padding:9px 12px}.tabpanel{padding-top:20px}.horizon-grid{gap:14px}.horizon-grid>.lane{padding:6px;border-radius:18px}.board-card,.roadmap-card{border-radius:13px;padding:14px}.board-card::before,.roadmap-card::before{border-radius:13px 0 0 13px}.strategy-grid>div,.decision-grid>section,.evidence-grid>section{padding:0}.timeline-row{grid-template-columns:1fr}.marker-path{padding-left:34px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}.reveal{opacity:1;transform:none}}
 @media print{body{background:#fff}body::before{display:none}main{padding:0}.toolbar,.tabs{display:none}.tabpanel[hidden]{display:block!important}.reveal{opacity:1;transform:none}.board-card,.roadmap-card,.evidence-entry,.strategy-grid>div,.decision-grid>section,.evidence-grid>section{box-shadow:inset 0 0 0 1px rgba(18,24,22,.12);break-inside:avoid}}
 `;
@@ -528,6 +566,13 @@ function script(revision: number, stateScope?: string): string {
   const PREFERENCES_KEY = 'rmp-ui-preferences-v3-' + scope;
   const UI_STATE_KEY = 'rmp-ui-draft-v3-' + scope + '-${String(revision)}';
   const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const betViews = document.querySelectorAll('.bet-switch button');
+  betViews.forEach(button => button.addEventListener('click', () => {
+    betViews.forEach(view => {
+      view.setAttribute('aria-pressed', String(view === button));
+      document.getElementById(view.getAttribute('aria-controls')).hidden = view !== button;
+    });
+  }));
   const panels = [...document.querySelectorAll('[role="tabpanel"]')];
   const statusFilter = document.querySelector('[data-filter="status"]');
   const horizonFilter = document.querySelector('[data-filter="horizon"]');
@@ -803,14 +848,6 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
   const model = buildRoadmapViewModel(roadmap);
   const selected = options.format ?? model.format.selected;
   const frame = strategyFrame(roadmap);
-  const decision = roadmap.extensions['rmp/decision'] ?? {};
-  const audience =
-    options.audience ?? (typeof decision.audience === 'string' ? decision.audience : undefined);
-  const decisionQuestion =
-    options.decision ?? (typeof decision.decision === 'string' ? decision.decision : undefined);
-  const horizon =
-    options.horizon ??
-    (typeof decision.horizon === 'string' ? decision.horizon : 'Now / Next / Later');
   const findings = [...assessRoadmap(roadmap), ...(options.portfolio?.findings ?? [])];
   const qualityContent = `<details class="checks"><summary>Roadmap checks (${String(findings.length)})</summary>${list(
     findings.map(
@@ -833,12 +870,14 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
             )}</section>`;
           })
           .join('')}</section>`;
-  const { groups, changes } = workSummary(model, roadmap, options.history);
+  const summary = workSummary(model, roadmap, options.history);
+  const { groups, changes, ranks } = summary;
   const progress = `<section class="progress">${groups
     .map(({ label, items }) => {
       const titles = items.map((item) => item.title);
-      const more = titles.slice(3);
-      return `<div><h3>${label} <span class="lane-count">${String(items.length)}</span></h3>${list(titles.slice(0, 3), 'None')}${more.length ? `<details><summary>${String(more.length)} more</summary>${list(more, '')}</details>` : ''}</div>`;
+      const visible = Math.max(3, items.filter((item) => ranks.has(item.id)).length);
+      const more = titles.slice(visible);
+      return `<div><h3>${label} <span class="lane-count">${String(items.length)}</span></h3>${list(titles.slice(0, visible), 'None')}${more.length ? `<details><summary>${String(more.length)} more</summary>${list(more, '')}</details>` : ''}</div>`;
     })
     .join(
       '',
@@ -884,7 +923,7 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
     context: 'Context',
     outcome: 'Outcomes',
     delivery: 'Delivery',
-    release: 'Releases',
+    release: 'Bets and releases',
     dependency: 'Dependencies',
     evidence: 'Evidence / history',
     decisions: 'Decisions',
@@ -918,7 +957,7 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
       else if (view === 'outcome')
         content = `<div class="pattern pattern-outcome-lanes" data-pattern="outcome-lanes">${outcomeLanes(projection.items, workflowStage(roadmap), roadmap)}</div>`;
       else if (view === 'release') {
-        content = pattern('gantt-release', projection, releasePlan(model, roadmap), view);
+        content = pattern('gantt-release', projection, releasePlan(model, roadmap, summary), view);
       } else
         content = `<div class="pattern pattern-delivery-plan" data-pattern="delivery-plan">${deliveryPlan(projection, roadmap)}</div>`;
       return `<section id="${id}" class="tabpanel" role="tabpanel" aria-labelledby="tab-${view}"${view === defaultView ? '' : ' hidden'}><h3>${label}</h3>${content}</section>`;
@@ -928,21 +967,11 @@ export function renderHtml(roadmap: Roadmap, options: HtmlRenderOptions = {}): s
     '<',
     '\\u003c',
   );
-  const activeCount = roadmap.items.filter((item) => item.status === 'active').length;
-  const proposedCount = roadmap.items.filter((item) => item.status === 'proposed').length;
-  const metadata = [
-    `All items · ${String(activeCount)} active`,
-    ...(proposedCount === 0 ? [] : [`${String(proposedCount)} proposed`]),
-    ...(horizon === 'Now / Next / Later' ? [] : [horizon]),
-    ...(audience === undefined ? [] : [`Audience: ${audience}`]),
-    ...(decisionQuestion === undefined ? [] : [`Decision: ${decisionQuestion}`]),
-  ];
 
   return `<!doctype html>
 <html lang="en" data-revision="${String(roadmap.revision)}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${escapeHtml(roadmap.title)}</title><style>${styles()}${repositoryStyles()}${releaseTimelineStyles()}${deliveryPlanStyles()}</style></head>
 <body><main><div class="wrap">
-  <header><p class="muted">r${String(model.revision)}</p><h1>${escapeHtml(model.title)}</h1><p class="metadata">${metadata.map(escapeHtml).join(' · ')}</p></header>
   <section id="roadmap-views" aria-label="Roadmap"><div class="tabs" role="tablist" aria-label="Roadmap views">${tabs.map(([view, label, id]) => `<button id="tab-${view}" type="button" role="tab" aria-controls="${id}" aria-selected="${String(view === defaultView)}" tabindex="${view === defaultView ? '0' : '-1'}">${label}</button>`).join('')}</div><div class="toolbar"><label>Status<select aria-label="Filter by status" data-filter="status"><option value="all">All statuses</option><option value="active">Active</option><option value="blocked">Blocked</option><option value="completed">Completed</option><option value="proposed">Proposed</option></select></label><label>Horizon<select aria-label="Filter by horizon" data-filter="horizon"><option value="all">All horizons</option><option value="now">Now</option><option value="next">Near</option><option value="later">Next</option></select></label><button id="undo-change" type="button" aria-label="Undo last change" disabled>Undo</button><button id="save-roadmap" class="primary-save" type="button" disabled>Save roadmap</button><span id="save-status" class="save-status" role="status"></span></div>${panels}</section>
 </div></main><script type="application/json" id="roadmap-data">${embeddedData}</script><script>${script(roadmap.revision, options.stateScope).replaceAll('view-overview', defaultPanelId)}</script></body></html>\n`;
 }
