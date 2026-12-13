@@ -61,11 +61,13 @@ describe('renderMarkdown', () => {
     expect(first).toContain('## Validation needs');
   });
 
-  it('does not dump exploratory later backlog into the concise projection', () => {
+  it('keeps later bets in the full list and out of current focus', () => {
     const markdown = renderMarkdown(state);
 
     expect(markdown).toContain('Current work');
-    expect(markdown).not.toContain('Uncommitted distant backlog');
+    const [focus, bets] = markdown.split('## Bets and releases');
+    expect(focus).not.toContain('Uncommitted distant backlog');
+    expect(bets).toContain('Unranked · Uncommitted distant backlog');
   });
 });
 

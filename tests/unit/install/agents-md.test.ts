@@ -23,6 +23,8 @@ describe('planAgentsUpdate', () => {
     expect(plan.kind).toBe('create');
     expect(plan.current).toBeUndefined();
     expect(plan.proposed).toContain('## Roadmap maintenance');
+    expect(plan.proposed).toContain('Suggest priority changes only in chat');
+    expect(plan.proposed).toContain('approval before changing the saved order');
     expect(plan.proposed).toContain('[RMP.md](./RMP.md)');
     expect(plan.proposed).toContain('At the start of every task');
     expect(plan.proposed).toContain('Before the final response');

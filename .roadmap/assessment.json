@@ -1,18 +1,6 @@
 {
   "findings": [
     {
-      "code": "decision-audience-missing",
-      "message": "Name who uses this roadmap to make decisions."
-    },
-    {
-      "code": "decision-horizon-missing",
-      "message": "State the planning horizon without inventing dates."
-    },
-    {
-      "code": "decision-question-missing",
-      "message": "State the decision this roadmap should help its audience make."
-    },
-    {
       "code": "outcome-measurements-missing",
       "itemId": "out-connected-roadmap-evidence",
       "message": "Record an observed measurement with supporting evidence, or identify how it will be collected."
@@ -21,16 +9,6 @@
       "code": "outcome-baseline-missing",
       "itemId": "out-connected-roadmap-evidence",
       "message": "Record the numeric baseline in rmp/quality.baseline, or identify the baseline measurement needed."
-    },
-    {
-      "code": "item-evidence-missing",
-      "itemId": "out-connected-roadmap-evidence",
-      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
-    },
-    {
-      "code": "priority-rationale-missing",
-      "itemId": "out-connected-roadmap-evidence",
-      "message": "Explain why this active Now item deserves attention ahead of other work in rmp/quality.priorityRationale."
     },
     {
       "code": "outcome-measurements-missing",
@@ -74,16 +52,6 @@
     },
     {
       "code": "item-evidence-missing",
-      "itemId": "del-phase-06-provider-sync",
-      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
-    },
-    {
-      "code": "priority-rationale-missing",
-      "itemId": "del-phase-06-provider-sync",
-      "message": "Explain why this active Now item deserves attention ahead of other work in rmp/quality.priorityRationale."
-    },
-    {
-      "code": "item-evidence-missing",
       "itemId": "mil-phase-06-reference-connector",
       "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
     },
@@ -108,19 +76,9 @@
       "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
     },
     {
-      "code": "validation-question-missing",
-      "itemId": "del-phase-07-hosted-collaboration",
-      "message": "Name the uncertainty to resolve before committing to this exploratory Next item in rmp/quality.validationQuestion."
-    },
-    {
       "code": "item-evidence-missing",
       "itemId": "mil-phase-07-collaboration-pilot",
       "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
-    },
-    {
-      "code": "validation-question-missing",
-      "itemId": "mil-phase-07-collaboration-pilot",
-      "message": "Name the uncertainty to resolve before committing to this exploratory Next item in rmp/quality.validationQuestion."
     },
     {
       "code": "item-evidence-missing",
@@ -204,16 +162,6 @@
     },
     {
       "code": "item-evidence-missing",
-      "itemId": "del-notion-content-sync",
-      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
-    },
-    {
-      "code": "priority-rationale-missing",
-      "itemId": "del-notion-content-sync",
-      "message": "Explain why this active Now item deserves attention ahead of other work in rmp/quality.priorityRationale."
-    },
-    {
-      "code": "item-evidence-missing",
       "itemId": "mil-notion-n1",
       "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
     },
@@ -246,13 +194,43 @@
       "code": "item-evidence-missing",
       "itemId": "mil-github-release-pilot",
       "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "outcome-measurements-missing",
+      "itemId": "out-upgrades-preserve-work",
+      "message": "Record an observed measurement with supporting evidence, or identify how it will be collected."
+    },
+    {
+      "code": "outcome-baseline-missing",
+      "itemId": "out-upgrades-preserve-work",
+      "message": "Record the numeric baseline in rmp/quality.baseline, or identify the baseline measurement needed."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "out-upgrades-preserve-work",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-safe-updates",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "del-start-workflow",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
+    },
+    {
+      "code": "item-evidence-missing",
+      "itemId": "mil-notion-codex-browser",
+      "message": "Link supporting evidence to this item through rmp/quality.evidenceIds, a measurement, a schedule, or an evidence transition itemId."
     }
   ],
   "guidance": {
     "message": "Installed roadmap guidance is current.",
     "path": "RMP.md",
     "state": "current",
-    "version": "d68d842b4a45f4c0e62c19a1dd076d0b8c95169ef6137cb1a57d6b2e70f474ce"
+    "version": "4898774f4c47c41b9b4dc26b0e51a2619185d8fcc8f75747a26b3bdd9770c48c"
   },
-  "revision": 26
+  "revision": 38
 }

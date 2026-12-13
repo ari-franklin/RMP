@@ -224,12 +224,12 @@ test('uses the configured default after a saved tab disappears', async ({ page }
   await page.getByRole('tab', { name: 'Outcomes' }).click();
   custom = true;
   await page.reload();
-  await expect(page.getByRole('tab')).toHaveText(['Choices', 'Releases']);
-  await expect(page.getByRole('tab', { name: 'Releases' })).toHaveAttribute(
+  await expect(page.getByRole('tab')).toHaveText(['Choices', 'Bets and releases']);
+  await expect(page.getByRole('tab', { name: 'Bets and releases' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
-  await page.getByRole('tab', { name: 'Releases' }).press('ArrowRight');
+  await page.getByRole('tab', { name: 'Bets and releases' }).press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Choices' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('combobox')).toHaveCount(0);
 });
@@ -259,7 +259,7 @@ test('follows a release through a checkpoint and bet to its outcome on mobile', 
         horizon: 'next',
         confidence: 'medium',
         commitment: 'planned',
-        status: 'proposed',
+        status: 'completed',
         extensions: {},
       },
     ],
@@ -281,8 +281,70 @@ test('follows a release through a checkpoint and bet to its outcome on mobile', 
   expect(await page.evaluate<number>('document.documentElement.scrollWidth')).toBeLessThanOrEqual(
     390,
   );
-  await page.getByRole('combobox', { name: 'Filter by status' }).selectOption('proposed');
+  await page.getByRole('combobox', { name: 'Filter by status' }).selectOption('completed');
   await row.getByRole('button', { name: 'Increase adoption' }).click();
   await expect(page.locator('[data-item-id="out-adoption"]')).toBeFocused();
   await expect(page.locator('.lane h3')).toHaveText(['Now 1', 'Near 0', 'Next 0']);
+});
+
+test('orders upcoming bets by saved priority and links each to its outcomes', async ({ page }) => {
+  const proposal = state.items[1];
+  if (!proposal) throw new Error('Missing delivery fixture');
+  const sample: Roadmap = {
+    ...state,
+    items: [
+      ...state.items,
+      ...(['completed', 'proposed', 'blocked'] as const).map((status) => ({
+        ...proposal,
+        id: 'rel-' + status,
+        title: 'Release',
+        kind: 'release' as const,
+        status,
+      })),
+      ...['unranked', 'second', 'first', 'later', 'done', 'stalled'].map((id) => ({
+        ...proposal,
+        id,
+        title: id,
+        ...(id === 'second'
+          ? { schedule: { precision: 'exact' as const, date: '2027-01-30', evidenceIds: [] } }
+          : {}),
+        status:
+          id === 'stalled'
+            ? ('blocked' as const)
+            : id === 'done'
+              ? ('completed' as const)
+              : ('proposed' as const),
+        horizon: id === 'later' ? ('later' as const) : ('next' as const),
+      })),
+    ],
+    extensions: { 'rmp/strategy': { betOrder: ['done', 'first', 'second', 'later', 'stalled'] } },
+    relationships: [
+      { from: 'first', to: 'out-adoption', type: 'supports' },
+      { from: 'rel-completed', to: 'done', type: 'dependsOn' },
+      { from: 'rel-proposed', to: 'second', type: 'dependsOn' },
+    ],
+  };
+  await page.setContent(renderHtml(sample));
+  await page.locator('#tab-release').click();
+  const bets = page.locator('#view-release .upcoming-bets li');
+  await expect(bets).toHaveCount(5);
+  await expect(page.locator('#view-release')).not.toContainText(/· (proposed|completed)/);
+  await expect(page.locator('#view-release .timeline-row')).toHaveCount(1);
+  await expect(bets.nth(3)).toContainText('Blocked');
+  await expect(page.locator('#view-release .release-detail')).toHaveText(['done']);
+  await expect(bets.locator('strong')).toHaveText([
+    'first',
+    'second',
+    'later',
+    'stalled',
+    'unranked',
+  ]);
+  await expect(bets.locator('.bet-rank')).toHaveText(['1', '2', '3', '4', 'Unranked']);
+  await expect(bets.nth(1)).toContainText('No linked outcome');
+  await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  await expect(page.locator('.bet-timeline time')).toHaveText('2027-01-30');
+  await expect(page.locator('.bet-timeline')).toContainText('No expected end date');
+  await page.getByRole('button', { name: 'Priority', exact: true }).click();
+  await bets.first().getByRole('button', { name: 'Increase adoption' }).click();
+  await expect(page.locator('#tab-outcome')).toHaveAttribute('aria-selected', 'true');
 });

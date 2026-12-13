@@ -264,12 +264,38 @@ export function workSummary(
   const work = delivery.some((i) => i.kind === 'deliverable')
     ? delivery.filter((i) => i.kind === 'deliverable')
     : delivery;
+  const order =
+    roadmap.extensions['rmp/strategy']?.betOrder ?? roadmap.extensions.strategy?.betOrder;
+  const ranks = new Map<string, number>();
+  if (Array.isArray(order)) {
+    order.forEach((id: unknown, index) => {
+      if (typeof id === 'string' && !ranks.has(id)) ranks.set(id, index);
+    });
+  }
+  const rank = (item: ProjectedItem) => ranks.get(item.id) ?? Number.MAX_SAFE_INTEGER;
+  const added = new Map(
+    roadmap.items.map((item, index) => {
+      const stamp = item.extensions['rmp/planning']?.addedAt;
+      const time = typeof stamp === 'string' ? Date.parse(stamp) : NaN;
+      return [item.id, { time: Number.isFinite(time) ? time : Number.NEGATIVE_INFINITY, index }];
+    }),
+  );
+  const prioritized = [...work].sort((a, b) => {
+    const left = added.get(a.id),
+      right = added.get(b.id);
+    return (
+      rank(a) - rank(b) ||
+      (right?.time ?? -Infinity) - (left?.time ?? -Infinity) ||
+      (left?.index ?? 0) - (right?.index ?? 0)
+    );
+  });
+  const upcoming = prioritized.filter((i) => i.status === 'proposed' && i.horizon !== 'later');
   const groups = [
     { label: 'Completed', items: work.filter((i) => i.status === 'completed') },
-    { label: 'In progress', items: work.filter((i) => i.status === 'active') },
+    { label: 'In progress', items: prioritized.filter((i) => i.status === 'active') },
     {
       label: 'Up next',
-      items: work.filter((i) => i.status === 'proposed' && i.horizon !== 'later'),
+      items: upcoming,
     },
     { label: 'Blocked', items: work.filter((i) => i.status === 'blocked') },
   ];
@@ -280,16 +306,34 @@ export function workSummary(
       (r) =>
         `${r.timestamp.slice(0, 10)} · ${names.get(r.itemId) ?? r.itemId} · ${r.previousStatus} → ${r.newStatus}`,
     );
-  return { groups, changes };
+  return { groups, changes, ranks, prioritized };
 }
 
 export const horizonLabels = { now: 'Now', next: 'Near', later: 'Next' } as const;
 
+// Keep historical phase names in the roadmap and other views.
+function releaseItem(item: ProjectedItem): ProjectedItem {
+  const phase = item.extensions['rmp/phase']?.number;
+  if (typeof phase !== 'number') return item;
+  const prefix = `Phase ${String(phase)}:`;
+  if (!item.title.startsWith(prefix)) return item;
+  const title = item.title.slice(prefix.length).trim();
+  return title ? { ...item, title } : item;
+}
+
+export function releaseStatus(item: ProjectedItem): string {
+  return item.status === 'proposed' || item.status === 'completed' ? '' : item.status;
+}
+
 // Only follow explicit release scope and ownership. A prerequisite release
 // can support a different outcome, so never traverse its dependencies.
-export function releasePlan(model: RoadmapViewModel, roadmap: Roadmap) {
+export function releasePlan(
+  model: RoadmapViewModel,
+  roadmap: Roadmap,
+  summary = workSummary(model, roadmap),
+) {
   const links = roadmap.relationships;
-  const work = model.views.delivery.items;
+  const work = model.views.delivery.items.map(releaseItem);
   const bets = work.filter((i) => i.kind === 'deliverable');
   const milestones = work.filter((i) => i.kind === 'milestone');
   const outcomes = model.views.outcome.items;
@@ -297,6 +341,16 @@ export function releasePlan(model: RoadmapViewModel, roadmap: Roadmap) {
     outcomes.filter((o) =>
       links.some((l) => l.type === 'supports' && ids.has(l.from) && l.to === o.id),
     );
+  const upcoming = summary.prioritized
+    .filter(
+      (bet) =>
+        bet.kind === 'deliverable' && (bet.status === 'proposed' || bet.status === 'blocked'),
+    )
+    .map((bet, index) => ({
+      bet: releaseItem(bet),
+      rank: summary.ranks.has(bet.id) ? index + 1 : null,
+      outcomes: supports(new Set([bet.id])),
+    }));
   const active = bets
     .filter((b) => b.status === 'active')
     .map((bet) => ({
@@ -308,23 +362,51 @@ export function releasePlan(model: RoadmapViewModel, roadmap: Roadmap) {
           links.some((l) => l.type === 'delivers' && l.from === m.id && l.to === bet.id),
       ),
     }));
-  const releases = model.views.release.items.map((release) => {
-    const scope = new Set<string>([release.id]);
-    for (const link of links) {
-      if (link.type === 'dependsOn' && link.from === release.id) scope.add(link.to);
-      if ((link.type === 'gates' || link.type === 'delivers') && link.to === release.id)
-        scope.add(link.from);
-    }
-    const checkpoints = milestones.filter((m) => scope.has(m.id));
-    for (const link of links) {
-      if (link.type === 'delivers' && checkpoints.some((m) => m.id === link.from))
-        scope.add(link.to);
-    }
-    const related = bets.filter((b) => scope.has(b.id));
-    const ids = new Set([release.id, ...checkpoints.map((m) => m.id), ...related.map((b) => b.id)]);
-    return { release, outcomes: supports(ids), bets: related, checkpoints };
-  });
-  return { active, releases };
+  const timeline = [...upcoming, ...active]
+    .map(({ bet, outcomes }) => {
+      const end =
+        bet.schedule?.precision === 'window'
+          ? bet.schedule.latest
+          : bet.schedule?.precision === 'exact'
+            ? bet.schedule.date
+            : undefined;
+      return { bet, outcomes, end };
+    })
+    .sort((a, b) => (a.end ?? '9999-99-99').localeCompare(b.end ?? '9999-99-99'));
+  const releases = model.views.release.items
+    .filter((i) => i.status === 'completed')
+    .map((release) => {
+      const scope = new Set<string>([release.id]);
+      for (const link of links) {
+        if (link.type === 'dependsOn' && link.from === release.id) scope.add(link.to);
+        if ((link.type === 'gates' || link.type === 'delivers') && link.to === release.id)
+          scope.add(link.from);
+      }
+      const checkpoints = milestones.filter((m) => scope.has(m.id));
+      for (const link of links) {
+        if (link.type === 'delivers' && checkpoints.some((m) => m.id === link.from))
+          scope.add(link.to);
+      }
+      const related = bets.filter((b) => scope.has(b.id));
+      const ids = new Set([
+        release.id,
+        ...checkpoints.map((m) => m.id),
+        ...related.map((b) => b.id),
+      ]);
+      const published =
+        release.schedule?.precision === 'exact' && release.schedule.evidenceIds.length
+          ? release.schedule.date
+          : undefined;
+      return {
+        release: releaseItem(release),
+        published,
+        outcomes: supports(ids),
+        bets: related,
+        checkpoints,
+      };
+    })
+    .sort((a, b) => (b.published ?? '').localeCompare(a.published ?? ''));
+  return { active, releases, upcoming, timeline };
 }
 
 /** A disconnected or mismatched source keeps its history but has no current suggestions. */

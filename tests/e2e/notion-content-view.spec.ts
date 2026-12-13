@@ -39,7 +39,12 @@ test('calendar retains tabs and filters across revisions, with a visible stale w
     'aria-selected',
     'true',
   );
+  await expect(page.getByRole('tab', { name: 'Releases (Published)', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Posts (Kanban)', exact: true }).click();
+  await expect(page.locator('[data-filter="horizon"] option')).toHaveText(
+    ['All horizons', 'Now', 'Next', 'Later'],
+    { timeout: 1000 },
+  );
   await page.getByRole('combobox', { name: 'Filter by status' }).selectOption('proposed');
   expect(errors).toEqual([]);
   state.revision++;
